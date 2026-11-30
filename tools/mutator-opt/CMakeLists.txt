@@ -1,9 +1,11 @@
 set(LIBS
+    LLVMFuzzerCLI
     MLIRArithDialect
     MLIRFuncDialect
     MLIROptLib
     MLIRRegisterAllDialects
     MLIRRegisterAllPasses
+    MutatorCore
     MutatorSeedDialect
   )
 add_llvm_executable(mutator-opt mutator-opt.cpp)
