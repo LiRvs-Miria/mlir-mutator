@@ -33,6 +33,11 @@ include(AddLLVM)
 include(AddMLIR)
 include(HandleLLVMOptions)
 
+# MLIR tree is RTTI-off; -fno-rtti is required for PassWrapper subclasses to link.
+if(NOT LLVM_ENABLE_RTTI)
+  add_compile_options(-fno-rtti)
+endif()
+
 # The lit command in AddLLVM runs as ${Python3_EXECUTABLE} llvm-lit.
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 

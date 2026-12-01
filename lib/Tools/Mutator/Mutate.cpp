@@ -5,11 +5,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Mutator/Mutate.h"
+#include "Tools/Mutator/Mutate.h"
 
 #include "Dialect/Seed/SeedOps.h"
+#include "Transforms/Transform.h"
 
 #include "mlir/IR/Block.h"
+#include "mlir/Pass/PassManager.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/Diagnostics.h"
@@ -47,6 +49,12 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
       builder.getI64IntegerAttr(static_cast<int64_t>(llvm::hash_value(input))));
   Block &body = entry.getBody().emplaceBlock();
   OpBuilder::atBlockEnd(&body).clone(*module->getOperation());
+
+  // Transform passes over the inner module; mutationRngSeed drives the
+  // per-call RNG.
+  mlir::PassManager pm(&context, "builtin.module");
+  pm.addPass(mutator::createTransformPass(mutationRngSeed));
+  (void)pm.run(&body.front());
 
   std::string out;
   llvm::raw_string_ostream os(out);
