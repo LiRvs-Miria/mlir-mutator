@@ -23,7 +23,9 @@
 
 using namespace mlir;
 
-llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input) {
+llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
+                                                   unsigned mutationRngSeed) {
+  (void)mutationRngSeed; // consumed by the transform pass in a later step.
   DialectRegistry registry;
   registerAllDialects(registry);
   // Register seed dialect for mutate

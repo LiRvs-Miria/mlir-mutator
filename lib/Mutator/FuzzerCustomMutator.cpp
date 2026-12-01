@@ -18,7 +18,7 @@ using namespace mlir;
 extern "C" std::size_t LLVMFuzzerCustomMutator(std::uint8_t *Data,
                                                std::size_t Size,
                                                std::size_t MaxSize,
-                                               unsigned Seed) {
+                                               unsigned mutationRngSeed) {
   // Nothing to mutate
   if (Size == 0)
     return 0;
@@ -28,7 +28,7 @@ extern "C" std::size_t LLVMFuzzerCustomMutator(std::uint8_t *Data,
   if (str.starts_with("ML\xefR"))
     return 0;
 
-  auto out = mutator::mutate(str);
+  auto out = mutator::mutate(str, mutationRngSeed);
   if (failed(out))
     return 0;
   if (MaxSize < out->size())

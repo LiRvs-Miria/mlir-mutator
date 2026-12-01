@@ -16,9 +16,11 @@
 namespace mlir::mutator  {
 
 /// V1 adapter: parse (library-private registry incl. seed), wrap as a
-/// seed.module entry, print the inner builtin.module as plain MLIR.
-/// Returns failure when the input does not parse.
-llvm::FailureOr<std::string> mutate(llvm::StringRef input);
+/// Mutates one fuzzing input and returns the result as plain MLIR text.
+/// The same (input, mutationRngSeed) pair always produces the same output
+/// (deterministic). Returns failure when the input does not parse.
+llvm::FailureOr<std::string> mutate(llvm::StringRef input,
+                                    unsigned mutationRngSeed);
 
 } // namespace mlir::mutator
 
