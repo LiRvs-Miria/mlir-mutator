@@ -7,14 +7,14 @@
 
 #include "Transforms/Bitflip.h"
 
-namespace impl {
+namespace mlir::mutator::impl {
 
 std::unique_ptr<::mlir::Pass> createMutatorBitflipPass() {
-  return std::make_unique<mlir::mutator::BitflipPass>();
+  return std::make_unique<BitflipPass>();
 }
 std::unique_ptr<::mlir::Pass>
 createMutatorBitflipPass(MutatorBitflipPassOptions options) {
-  return std::make_unique<mlir::mutator::BitflipPass>(options);
+  return std::make_unique<BitflipPass>(options);
 }
 
-} // namespace impl
+} // namespace mlir::mutator::impl

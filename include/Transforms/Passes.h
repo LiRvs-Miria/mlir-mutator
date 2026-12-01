@@ -11,7 +11,11 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
 
+namespace mlir::mutator {
+
 #define GEN_PASS_DECL_MUTATORBITFLIPPASS
 #include "Transforms/Passes.h.inc"
+
+} // namespace mlir::mutator
 
 #endif // MUTATOR_TRANSFORMS_PASSES_H

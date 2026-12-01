@@ -12,14 +12,12 @@
 
 #include <random>
 
-using mlir::ModuleOp;
+namespace mlir::mutator {
 
 #define GEN_PASS_DEF_MUTATORBITFLIPPASS
 #include "Transforms/Passes.h.inc"
 
-namespace mlir::mutator {
-
-struct BitflipPass : ::impl::MutatorBitflipPassBase<BitflipPass> {
+struct BitflipPass : impl::MutatorBitflipPassBase<BitflipPass> {
   std::mt19937 rng;
   BitflipPass() = default;
   BitflipPass(MutatorBitflipPassOptions options);

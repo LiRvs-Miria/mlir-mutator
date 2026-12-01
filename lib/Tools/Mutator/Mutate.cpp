@@ -27,7 +27,6 @@ using namespace mlir;
 
 llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
                                                    unsigned mutationRngSeed) {
-  (void)mutationRngSeed; // consumed by the transform pass in a later step.
   DialectRegistry registry;
   registerAllDialects(registry);
   // Register seed dialect for mutate
@@ -53,9 +52,9 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   // Transform passes over the inner module; mutationRngSeed drives the
   // per-call RNG.
   mlir::PassManager pm(&context, "builtin.module");
-  MutatorBitflipPassOptions options;
+  mlir::mutator::MutatorBitflipPassOptions options;
   options.rngSeed = mutationRngSeed;
-  pm.addPass(createMutatorBitflipPass(options));
+  pm.addPass(mlir::mutator::createMutatorBitflipPass(options));
   (void)pm.run(&body.front());
 
   std::string out;
