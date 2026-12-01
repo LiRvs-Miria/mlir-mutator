@@ -37,8 +37,11 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   // Load eagerly: EntryType::get() below bypasses the parser's lazy dialect loading.
   context.getOrLoadDialect<mutator::SeedDialect>();
 
-  auto module = mlir::parseSourceString<mlir::ModuleOp>(
-      input, ParserConfig(&context, /*verifyAfterParse=*/false));
+  // Gate parsing on verification so in-tree and hook paths agree: every module
+  // handed to the mutation passes is already semantically valid.
+  ParserConfig parserConfig(&context, /*verifyAfterParse=*/true);
+  auto module =
+      mlir::parseSourceString<mlir::ModuleOp>(input, parserConfig);
   if (!module)
     return mlir::failure();
 
@@ -55,7 +58,8 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   mlir::mutator::MutatorBitflipPassOptions options;
   options.rngSeed = mutationRngSeed;
   pm.addPass(mlir::mutator::createMutatorBitflipPass(options));
-  (void)pm.run(&body.front());
+  if (failed(pm.run(&body.front())))
+    return mlir::failure();
 
   std::string out;
   llvm::raw_string_ostream os(out);
