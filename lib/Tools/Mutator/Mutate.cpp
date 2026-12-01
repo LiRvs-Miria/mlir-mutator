@@ -8,7 +8,7 @@
 #include "Tools/Mutator/Mutate.h"
 
 #include "Dialect/Seed/SeedOps.h"
-#include "Transforms/Transform.h"
+#include "Transforms/Passes.h"
 
 #include "mlir/IR/Block.h"
 #include "mlir/Pass/PassManager.h"
@@ -53,7 +53,9 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   // Transform passes over the inner module; mutationRngSeed drives the
   // per-call RNG.
   mlir::PassManager pm(&context, "builtin.module");
-  pm.addPass(mutator::createTransformPass(mutationRngSeed));
+  MutatorBitflipPassOptions options;
+  options.rngSeed = mutationRngSeed;
+  pm.addPass(createMutatorBitflipPass(options));
   (void)pm.run(&body.front());
 
   std::string out;

@@ -1,0 +1,21 @@
+//===- Passes.td - Mutation transform pass declarations -----*- tablegen -*-===//
+//
+// Part of the mlir-mutator project under the Apache License v2.0 with LLVM
+// Exceptions. See the LICENSE file for details.
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef MUTATOR_TRANSFORMS_PASSES
+#define MUTATOR_TRANSFORMS_PASSES
+
+include "mlir/Pass/PassBase.td"
+
+def MutatorBitflipPass : Pass<"mutator-bitflip", "ModuleOp"> {
+  let summary = "Flip one bit of a random integer attribute on a random operation";
+  let options = [
+    Option<"rngSeed", "rng-seed", "unsigned", /*default*/"0",
+           "Seed for the mutation RNG">,
+  ];
+}
+
+#endif // MUTATOR_TRANSFORMS_PASSES
