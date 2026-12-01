@@ -5,7 +5,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Tools/Mutator/Mutate.h"
+#include "Mutator/Mutate.h"
 
 #include "llvm/ADT/StringRef.h"
 

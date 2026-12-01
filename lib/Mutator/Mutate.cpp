@@ -5,7 +5,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Tools/Mutator/Mutate.h"
+#include "Mutator/Mutate.h"
 
 #include "Dialect/Seed/SeedOps.h"
 #include "Transforms/Passes.h"

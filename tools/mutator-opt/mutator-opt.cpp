@@ -7,7 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Dialect/Seed/SeedDialect.h"
-#include "Tools/Mutator/Mutate.h"
+#include "Mutator/Mutate.h"
 
 #include "mlir/Dialect/Arith/IR/ArithDialect.h"
 #include "mlir/Dialect/Func/IR/FuncDialect.h"

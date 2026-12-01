@@ -7,4 +7,4 @@ target_link_libraries(MutatorCore PUBLIC
   MutatorSeedDialect
 )
 
-add_library(MutatorFuzzer STATIC FuzzerCustomMutator.cpp)
+add_subdirectory(Fuzzer)
