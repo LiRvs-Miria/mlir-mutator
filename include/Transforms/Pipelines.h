@@ -18,6 +18,7 @@ namespace mlir::mutator {
 struct MutationPipelineOptions {
   unsigned rngSeed = 0;
   bool enableBitflip = true;
+  bool enableSameSigSwap = true;
 };
 
 /// Add the mutation strategies as passes over the anchored module, in fixed

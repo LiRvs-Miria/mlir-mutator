@@ -14,6 +14,7 @@
 namespace mlir::mutator {
 
 #define GEN_PASS_DECL_MUTATORBITFLIPPASS
+#define GEN_PASS_DECL_MUTATORSAMESIGSWAPPASS
 #include "Transforms/Passes.h.inc"
 
 } // namespace mlir::mutator

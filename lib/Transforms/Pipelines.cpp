@@ -18,6 +18,11 @@ void buildMutationPipeline(OpPassManager &pm,
     bitflipOptions.rngSeed = options.rngSeed;
     pm.addPass(createMutatorBitflipPass(bitflipOptions));
   }
+  if (options.enableSameSigSwap) {
+    MutatorSameSigSwapPassOptions swapOptions;
+    swapOptions.rngSeed = options.rngSeed;
+    pm.addPass(createMutatorSameSigSwapPass(swapOptions));
+  }
 }
 
 } // namespace mlir::mutator

@@ -18,4 +18,12 @@ def MutatorBitflipPass : Pass<"mutator-bitflip", "ModuleOp"> {
   ];
 }
 
+def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "ModuleOp"> {
+  let summary = "Swap a random operation with a same-signature operation from the module";
+  let options = [
+    Option<"rngSeed", "rng-seed", "unsigned", /*default*/"0",
+           "Seed for the mutation RNG">,
+  ];
+}
+
 #endif // MUTATOR_TRANSFORMS_PASSES
