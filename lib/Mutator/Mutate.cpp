@@ -8,7 +8,7 @@
 #include "Mutator/Mutate.h"
 
 #include "Dialect/Seed/SeedOps.h"
-#include "Transforms/Pipelines.h"
+#include "Strategies/Pipelines.h"
 
 #include "mlir/IR/Block.h"
 #include "mlir/Pass/PassManager.h"

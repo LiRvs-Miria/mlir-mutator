@@ -5,8 +5,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MUTATOR_TRANSFORMS_PIPELINES_H
-#define MUTATOR_TRANSFORMS_PIPELINES_H
+#ifndef MUTATOR_STRATEGIES_PIPELINES_H
+#define MUTATOR_STRATEGIES_PIPELINES_H
 
 #include "mlir/Pass/PassManager.h"
 
@@ -29,4 +29,4 @@ void buildMutationPipeline(OpPassManager &pm,
 
 } // namespace mlir::mutator
 
-#endif // MUTATOR_TRANSFORMS_PIPELINES_H
+#endif // MUTATOR_STRATEGIES_PIPELINES_H

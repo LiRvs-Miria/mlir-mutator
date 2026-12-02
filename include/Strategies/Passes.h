@@ -5,8 +5,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MUTATOR_TRANSFORMS_PASSES_H
-#define MUTATOR_TRANSFORMS_PASSES_H
+#ifndef MUTATOR_STRATEGIES_PASSES_H
+#define MUTATOR_STRATEGIES_PASSES_H
 
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
@@ -15,8 +15,8 @@ namespace mlir::mutator {
 
 #define GEN_PASS_DECL_MUTATORBITFLIPPASS
 #define GEN_PASS_DECL_MUTATORSAMESIGSWAPPASS
-#include "Transforms/Passes.h.inc"
+#include "Strategies/Passes.h.inc"
 
 } // namespace mlir::mutator
 
-#endif // MUTATOR_TRANSFORMS_PASSES_H
+#endif // MUTATOR_STRATEGIES_PASSES_H

@@ -5,9 +5,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Transforms/Pipelines.h"
+#include "Strategies/Pipelines.h"
 
-#include "Transforms/Passes.h"
+#include "Strategies/Passes.h"
 
 namespace mlir::mutator {
 

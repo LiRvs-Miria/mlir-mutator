@@ -5,7 +5,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Transforms/Passes.h"
+#include "Strategies/Passes.h"
 
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/APInt.h"
@@ -20,7 +20,7 @@
 namespace mlir::mutator {
 
 #define GEN_PASS_DEF_MUTATORBITFLIPPASS
-#include "Transforms/Passes.h.inc"
+#include "Strategies/Passes.h.inc"
 
 // Legal per-attribute-type fuzzing.
 static Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {

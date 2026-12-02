@@ -5,8 +5,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MUTATOR_TRANSFORMS_PASSES
-#define MUTATOR_TRANSFORMS_PASSES
+#ifndef MUTATOR_STRATEGIES_PASSES
+#define MUTATOR_STRATEGIES_PASSES
 
 include "mlir/Pass/PassBase.td"
 
@@ -26,4 +26,4 @@ def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "ModuleOp"> {
   ];
 }
 
-#endif // MUTATOR_TRANSFORMS_PASSES
+#endif // MUTATOR_STRATEGIES_PASSES
