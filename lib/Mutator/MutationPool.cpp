@@ -36,6 +36,8 @@ MLIRContext &mutationContext() {
 }
 
 const std::vector<std::string> &mutationPool() {
+  // Process-wide static data: built once on first use, never modified.
+  // Sorted because the registry iteration order varies between processes.
   static const std::vector<std::string> pool = [] {
     MLIRContext &context = mutationContext();
 
