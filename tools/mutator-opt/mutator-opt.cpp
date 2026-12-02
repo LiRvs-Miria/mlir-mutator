@@ -8,6 +8,7 @@
 
 #include "Dialect/Seed/SeedDialect.h"
 #include "Mutator/Mutate.h"
+#include "Mutator/MutationPool.h"
 
 #include "mlir/Dialect/Arith/IR/ArithDialect.h"
 #include "mlir/Dialect/Func/IR/FuncDialect.h"
@@ -26,6 +27,11 @@
 
 static llvm::cl::opt<bool> MutateMode(
     "mutate", llvm::cl::desc("Run the mutation adapter over the input files"),
+    llvm::cl::init(false));
+
+static llvm::cl::opt<bool> PrintSignaturePool(
+    "print-mutation-pool",
+    llvm::cl::desc("Print the mutation pool, one operation name per line"),
     llvm::cl::init(false));
 
 static llvm::cl::opt<unsigned> MutationRngSeed(
@@ -68,6 +74,12 @@ int main(int argc, char **argv) {
 
   auto [inputFilename, outputFilename] = mlir::registerAndParseCLIOptions(
       argc, argv, "MLIR mutator driver\n", registry);
+
+  if (PrintSignaturePool) {
+    for (const std::string &name : mlir::mutator::mutationPool())
+      llvm::outs() << name << "\n";
+    return 0;
+  }
 
   if (MutateMode)
     return llvm::runFuzzerOnInputs(argc, argv, testOneMutate);

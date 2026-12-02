@@ -6,7 +6,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mutator/Mutate.h"
-
+#include "Mutator/MutationPool.h"
 #include "Dialect/Seed/SeedOps.h"
 #include "Strategies/Pipelines.h"
 
@@ -14,10 +14,8 @@
 #include "mlir/Pass/PassManager.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinOps.h"
-#include "mlir/IR/Diagnostics.h"
-#include "mlir/IR/DialectRegistry.h"
 #include "mlir/IR/MLIRContext.h"
-#include "mlir/InitAllDialects.h"
+#include "mlir/IR/OwningOpRef.h"
 #include "mlir/Parser/Parser.h"
 
 #include "llvm/ADT/Hashing.h"
@@ -27,15 +25,7 @@ using namespace mlir;
 
 llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
                                                    unsigned mutationRngSeed) {
-  DialectRegistry registry;
-  registerAllDialects(registry);
-  // Register seed dialect for mutate
-  registry.insert<mutator::SeedDialect>();
-  MLIRContext context(registry);
-  context.disableMultithreading();
-  context.getDiagEngine().registerHandler([](Diagnostic &) {});
-  // Load eagerly: EntryType::get() below bypasses the parser's lazy dialect loading.
-  context.getOrLoadDialect<mutator::SeedDialect>();
+  MLIRContext &context = mutator::mutationContext();
 
   // Gate parsing on verification so in-tree and hook paths agree: every module
   // handed to the mutation passes is already semantically valid.
@@ -46,10 +36,10 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
     return mlir::failure();
 
   OpBuilder builder(&context);
-  auto entry = mutator::ModuleOp::create(
+  OwningOpRef<ModuleOp> entry = mutator::ModuleOp::create(
       builder, module->getLoc(), mutator::EntryType::get(&context),
       builder.getI64IntegerAttr(static_cast<int64_t>(llvm::hash_value(input))));
-  Block &body = entry.getBody().emplaceBlock();
+  Block &body = entry->getBody().emplaceBlock();
   OpBuilder::atBlockEnd(&body).clone(*module->getOperation());
 
   // Transform passes over the inner module; mutationRngSeed drives the

@@ -1,0 +1,8 @@
+// RUN: mutator-opt --print-mutation-pool 2>&1 | FileCheck %s
+
+// CHECK: arith.addi
+// CHECK: arith.andi
+// CHECK: arith.constant
+// CHECK-NOT: func.func
+// CHECK-NOT: scf.for
+// CHECK-NOT: seed.entry
