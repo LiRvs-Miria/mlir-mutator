@@ -5,7 +5,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Transforms/Bitflip.h"
+#include "Transforms/Passes.h"
 
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/APInt.h"
@@ -18,6 +18,9 @@
 #include <vector>
 
 namespace mlir::mutator {
+
+#define GEN_PASS_DEF_MUTATORBITFLIPPASS
+#include "Transforms/Passes.h.inc"
 
 // Legal per-attribute-type fuzzing.
 static Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
@@ -51,14 +54,19 @@ static Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
       .Default([](Attribute) { return Attribute(); });
 }
 
-} // namespace mlir::mutator
+struct MutatorBitflipPass : impl::MutatorBitflipPassBase<MutatorBitflipPass> {
+  std::mt19937 rng;
+  MutatorBitflipPass() = default;
+  MutatorBitflipPass(MutatorBitflipPassOptions options);
+  void runOnOperation() override;
+};
 
-mlir::mutator::BitflipPass::BitflipPass(MutatorBitflipPassOptions options) {
+MutatorBitflipPass::MutatorBitflipPass(MutatorBitflipPassOptions options) {
   rngSeed = options.rngSeed;
   rng.seed(rngSeed);
 }
 
-void mlir::mutator::BitflipPass::runOnOperation() {
+void MutatorBitflipPass::runOnOperation() {
   rng.seed(rngSeed);
 
   ModuleOp root = getOperation();
@@ -90,3 +98,5 @@ void mlir::mutator::BitflipPass::runOnOperation() {
     op->setAttr(namedAttr.getName(), namedAttr.getValue());
   }
 }
+
+} // namespace mlir::mutator
