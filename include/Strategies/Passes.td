@@ -11,18 +11,28 @@
 include "mlir/Pass/PassBase.td"
 
 def MutatorBitflipPass : Pass<"mutator-bitflip", "ModuleOp"> {
-  let summary = "Flip one bit of a random integer attribute on a random operation";
-  let options = [
-    Option<"rngSeed", "rng-seed", "unsigned", /*default*/"0",
-           "Seed for the mutation RNG">,
+  let summary =
+      "Flip one bit of a random integer attribute on a random operation";
+  let statistics =
+      [Statistic<"numAttempts", "num-attempts", "Number of mutation attempts">,
+       Statistic<"numHits", "num-hits", "Number of successful mutations">,
+       Statistic<"numRestores", "num-restores",
+                 "Number of mutations reverted">];
+  let options = [Option<"rngSeed", "rng-seed", "unsigned", /*default*/ "0",
+                        "Seed for the mutation RNG">,
   ];
 }
 
 def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "ModuleOp"> {
-  let summary = "Swap a random operation with a same-signature operation from the module";
-  let options = [
-    Option<"rngSeed", "rng-seed", "unsigned", /*default*/"0",
-           "Seed for the mutation RNG">,
+  let summary =
+      "Swap a random operation with a same-signature operation from the module";
+  let statistics =
+      [Statistic<"numAttempts", "num-attempts", "Number of mutation attempts">,
+       Statistic<"numHits", "num-hits", "Number of successful mutations">,
+       Statistic<"numRestores", "num-restores",
+                 "Number of mutations reverted">];
+  let options = [Option<"rngSeed", "rng-seed", "unsigned", /*default*/ "0",
+                        "Seed for the mutation RNG">,
   ];
 }
 

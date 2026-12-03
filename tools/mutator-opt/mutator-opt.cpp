@@ -9,6 +9,7 @@
 #include "Dialect/Seed/SeedDialect.h"
 #include "Mutator/Mutate.h"
 #include "Mutator/MutationPool.h"
+#include "Strategies/Passes.h"
 
 #include "mlir/Dialect/Arith/IR/ArithDialect.h"
 #include "mlir/Dialect/Func/IR/FuncDialect.h"
@@ -68,6 +69,8 @@ static int testOneMutate(const uint8_t *Data, size_t Size) {
 int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
   mlir::registerAllPasses();
+  mlir::mutator::registerMutatorBitflipPass();
+  mlir::mutator::registerMutatorSameSigSwapPass();
 
   mlir::DialectRegistry registry;
   registry.insert<mlir::mutator::SeedDialect, mlir::arith::ArithDialect,

@@ -14,6 +14,8 @@
 #include "mlir/IR/OperationSupport.h"
 #include "mlir/InitAllDialects.h"
 
+#include "llvm/ADT/Statistic.h"
+
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -23,6 +25,7 @@ namespace mlir::mutator {
 
 MLIRContext &mutationContext() {
   static std::unique_ptr<MLIRContext> context = [] {
+    llvm::EnableStatistics(/*DoPrintOnExit=*/false);
     DialectRegistry registry;
     registerAllDialects(registry);
     registry.insert<SeedDialect>();

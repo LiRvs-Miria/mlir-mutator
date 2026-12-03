@@ -7,11 +7,20 @@
 
 #include "Strategies/BitflipUtils.h"
 
+#include "Mutator/MutationPool.h"
+
 #include "gtest/gtest.h"
 
 #include "mlir/IR/BuiltinAttributes.h"
+#include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/IR/MLIRContext.h"
+#include "mlir/Parser/Parser.h"
+#include "mlir/Pass/PassManager.h"
+
+#include "Strategies/Passes.h"
+
+#include "llvm/ADT/Statistic.h"
 
 #include <random>
 
@@ -22,13 +31,21 @@ std::mt19937 &testRng() {
   static std::mt19937 rng(0);
   return rng;
 }
+
+unsigned statValue(Pass *pass, StringRef name) {
+  for (Pass::Statistic *stat : pass->getStatistics())
+    if (StringRef(stat->getName()) == name)
+      return stat->getValue();
+  return ~0u;
+}
 } // namespace
 
 TEST(BitflipTest, IntFlipsExactlyOneBit) {
   MLIRContext context;
   IntegerType type = IntegerType::get(&context, 32);
   auto attr = IntegerAttr::get(type, APInt(32, 1));
-  auto flipped = mlir::dyn_cast<IntegerAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+  auto flipped = mlir::dyn_cast<IntegerAttr>(
+      mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   APInt diff = flipped.getValue() ^ attr.getValue();
   EXPECT_EQ(diff.popcount(), 1u);
@@ -39,7 +56,8 @@ TEST(BitflipTest, IntI1Inverts) {
   MLIRContext context;
   IntegerType type = IntegerType::get(&context, 1);
   auto attr = IntegerAttr::get(type, APInt(1, 0));
-  auto flipped = mlir::dyn_cast<IntegerAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+  auto flipped = mlir::dyn_cast<IntegerAttr>(
+      mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   EXPECT_EQ(flipped.getValue(), APInt(1, 1));
 }
@@ -49,7 +67,8 @@ TEST(BitflipTest, FloatFlipsExactlyOneBit) {
   Float32Type type = Float32Type::get(&context);
   APInt original(32, 0x3F800000u);
   auto attr = FloatAttr::get(type, APFloat(APFloat::IEEEsingle(), original));
-  auto flipped = mlir::dyn_cast<FloatAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+  auto flipped =
+      mlir::dyn_cast<FloatAttr>(mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   APInt diff = flipped.getValue().bitcastToAPInt() ^ original;
   EXPECT_EQ(diff.popcount(), 1u);
@@ -61,7 +80,8 @@ TEST(BitflipTest, DenseIntFlipsExactlyOneBitOfOneElement) {
       RankedTensorType::get({3}, IntegerType::get(&context, 32));
   auto attr = DenseElementsAttr::get(
       type, llvm::ArrayRef<APInt>{APInt(32, 1), APInt(32, 2), APInt(32, 3)});
-  auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+  auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(
+      mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   SmallVector<APInt> before = llvm::to_vector(attr.getValues<APInt>());
   SmallVector<APInt> after = llvm::to_vector(flipped.getValues<APInt>());
@@ -82,7 +102,8 @@ TEST(BitflipTest, DenseSplatFlipsExactlyOneElement) {
   RankedTensorType type =
       RankedTensorType::get({4}, IntegerType::get(&context, 32));
   auto attr = DenseElementsAttr::get(type, APInt(32, 5));
-  auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+  auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(
+      mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   SmallVector<APInt> before = llvm::to_vector(attr.getValues<APInt>());
   SmallVector<APInt> after = llvm::to_vector(flipped.getValues<APInt>());
@@ -98,9 +119,10 @@ TEST(BitflipTest, DenseI1PackedFlipsExactlyOneElement) {
   RankedTensorType type =
       RankedTensorType::get({9}, IntegerType::get(&context, 1));
   auto attr = DenseElementsAttr::get(
-      type, llvm::ArrayRef<bool>{false, true, false, true, false, true,
-                                 false, true, false});
-  auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+      type, llvm::ArrayRef<bool>{false, true, false, true, false, true, false,
+                                 true, false});
+  auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(
+      mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   SmallVector<bool> before = llvm::to_vector(attr.getValues<bool>());
   SmallVector<bool> after = llvm::to_vector(flipped.getValues<bool>());
@@ -123,4 +145,44 @@ TEST(BitflipTest, UnsupportedAttrReturnsNull) {
   MLIRContext context;
   auto attr = StringAttr::get(&context, "x");
   EXPECT_FALSE(mlir::mutator::flipAttribute(attr, testRng()));
+}
+
+TEST(BitflipPassStats, SingleConstantAttemptAndHit) {
+  MLIRContext &context = mlir::mutator::mutationContext();
+  auto module = mlir::parseSourceString<ModuleOp>(
+      "module { func.func @f(%arg0: i32) -> i32 {\n"
+      "  %c = arith.constant 1 : i32\n"
+      "  return %c : i32\n"
+      "} }",
+      &context);
+  ASSERT_TRUE(module);
+  mlir::mutator::MutatorBitflipPassOptions options;
+  auto pass = mlir::mutator::createMutatorBitflipPass(options);
+  Pass *raw = pass.get();
+  PassManager pm(&context);
+  pm.addPass(std::move(pass));
+  ASSERT_TRUE(succeeded(pm.run(*module)));
+  EXPECT_EQ(statValue(raw, "num-attempts"), 1u);
+  EXPECT_EQ(statValue(raw, "num-hits"), 1u);
+  EXPECT_EQ(statValue(raw, "num-restores"), 0u);
+}
+
+TEST(BitflipPassStats, EmptyDenseNoHit) {
+  MLIRContext &context = mlir::mutator::mutationContext();
+  auto module = mlir::parseSourceString<ModuleOp>(
+      "module { func.func @f() -> tensor<0xi32> {\n"
+      "  %c = arith.constant dense<> : tensor<0xi32>\n"
+      "  return %c : tensor<0xi32>\n"
+      "} }",
+      &context);
+  ASSERT_TRUE(module);
+  mlir::mutator::MutatorBitflipPassOptions options;
+  auto pass = mlir::mutator::createMutatorBitflipPass(options);
+  Pass *raw = pass.get();
+  PassManager pm(&context);
+  pm.addPass(std::move(pass));
+  ASSERT_TRUE(succeeded(pm.run(*module)));
+  EXPECT_EQ(statValue(raw, "num-attempts"), 1u);
+  EXPECT_EQ(statValue(raw, "num-hits"), 0u);
+  EXPECT_EQ(statValue(raw, "num-restores"), 0u);
 }

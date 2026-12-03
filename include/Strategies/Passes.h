@@ -17,6 +17,9 @@ namespace mlir::mutator {
 #define GEN_PASS_DECL_MUTATORSAMESIGSWAPPASS
 #include "Strategies/Passes.h.inc"
 
+#define GEN_PASS_REGISTRATION
+#include "Strategies/Passes.h.inc"
+
 } // namespace mlir::mutator
 
 #endif // MUTATOR_STRATEGIES_PASSES_H

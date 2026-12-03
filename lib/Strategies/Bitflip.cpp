@@ -53,13 +53,17 @@ void MutatorBitflipPass::runOnOperation() {
   std::shuffle(pool.begin(), pool.end(), rng);
   while (!pool.empty()) {
     auto [op, namedAttr] = pool.pop_back_val();
+    ++numAttempts;
     Attribute flipped = flipAttribute(namedAttr.getValue(), rng);
     if (!flipped)
       continue;
     op->setAttr(namedAttr.getName(), flipped);
-    if (succeeded(op->getName().verifyInvariants(op)))
+    if (succeeded(op->getName().verifyInvariants(op))) {
+      ++numHits;
       return;
+    }
     // Illegal mutation, restore the original attribute.
+    ++numRestores;
     op->setAttr(namedAttr.getName(), namedAttr.getValue());
   }
 }

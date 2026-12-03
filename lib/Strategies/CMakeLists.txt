@@ -5,5 +5,5 @@ target_sources(MutatorCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Bitflip.cpp
                                    ${CMAKE_CURRENT_SOURCE_DIR}/BitflipUtils.cpp
                                    ${CMAKE_CURRENT_SOURCE_DIR}/Pipelines.cpp
                                    ${CMAKE_CURRENT_SOURCE_DIR}/SameSigSwap.cpp)
-target_include_directories(MutatorCore PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/..)
+target_include_directories(MutatorCore PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/..)
 add_dependencies(MutatorCore MutatorPassesIncGen)
