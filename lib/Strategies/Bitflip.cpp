@@ -8,6 +8,8 @@
 #include "Strategies/BitflipUtils.h"
 #include "Strategies/Passes.h"
 
+#include "mlir/IR/Matchers.h"
+
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/APInt.h"
 #include "llvm/ADT/STLExtras.h"
@@ -35,17 +37,37 @@ void MutatorBitflipPass::runOnOperation() {
   std::mt19937 rng(rngSeed);
 
   ModuleOp root = getOperation();
-  Operation *rootOp = root.getOperation();
 
   llvm::SmallVector<std::pair<Operation *, NamedAttribute>> pool;
   root->walk([&](Operation *op) {
-    if (op == rootOp)
+    // Flip constants only. Constant values are plain attributes; other
+    // attributes (e.g. enums) are special subclasses and flipping them
+    // crashes the op verifier (UB).
+    if (!op->hasTrait<OpTrait::ConstantLike>())
       return WalkResult::advance();
-    if (op->getNumRegions() != 0)
+    Attribute value;
+    if (!matchPattern(op, m_Constant(&value)))
       return WalkResult::advance();
-    for (NamedAttribute attr : op->getAttrs())
-      if (isa<IntegerAttr, FloatAttr, DenseTypedElementsAttr>(attr.getValue()))
-        pool.push_back({op, attr});
+    if (!isa<IntegerAttr, FloatAttr, DenseTypedElementsAttr>(value))
+      return WalkResult::advance();
+    llvm::SmallVector<NamedAttribute> matches = llvm::to_vector(
+        llvm::make_filter_range(op->getAttrs(), [&](NamedAttribute attr) {
+          return attr.getValue() == value;
+        }));
+    // Some constants store no value attribute (e.g. their value lives in
+    // properties); skip them.
+    if (matches.empty())
+      return WalkResult::advance();
+    // Common case: the constant's value attribute. No draw keeps the RNG
+    // consumption order stable for single-attribute constants.
+    if (matches.size() == 1) {
+      pool.push_back({op, matches.front()});
+      return WalkResult::advance();
+    }
+    // Multiple same-valued attributes: sample uniformly.
+    unsigned idx =
+        std::uniform_int_distribution<unsigned>(0, matches.size() - 1)(rng);
+    pool.push_back({op, matches[idx]});
     return WalkResult::advance();
   });
 

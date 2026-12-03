@@ -11,6 +11,8 @@
 
 #include "gtest/gtest.h"
 
+#include "mlir/Dialect/LLVMIR/LLVMAttrs.h"
+#include "mlir/Dialect/LLVMIR/LLVMMemoryOps.h"
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/BuiltinTypes.h"
@@ -186,3 +188,38 @@ TEST(BitflipPassStats, EmptyDenseNoHit) {
   EXPECT_EQ(statValue(raw, "num-hits"), 0u);
   EXPECT_EQ(statValue(raw, "num-restores"), 0u);
 }
+
+TEST(BitflipPassScope, NonConstantAttrsUntouched) {
+  MLIRContext &context = mlir::mutator::mutationContext();
+  auto module = mlir::parseSourceString<ModuleOp>(
+      "module {\n"
+      "  llvm.func @f(%p: !llvm.ptr, %v: i32) {\n"
+      "    %c = arith.constant 1 : i32\n"
+      "    llvm.store %v, %p atomic monotonic <alignment = 16> : i32, !llvm.ptr\n"
+      "    llvm.return\n"
+      "  }\n"
+      "}",
+      &context);
+  ASSERT_TRUE(module);
+  mlir::mutator::MutatorBitflipPassOptions options;
+  auto pass = mlir::mutator::createMutatorBitflipPass(options);
+  PassManager pm(&context);
+  pm.addPass(std::move(pass));
+  ASSERT_TRUE(succeeded(pm.run(*module)));
+  bool sawStore = false;
+  module->walk([&](mlir::LLVM::StoreOp store) {
+    sawStore = true;
+    EXPECT_TRUE(isa<mlir::LLVM::AtomicOrderingAttr>(
+        store->getAttr("ordering")));
+  });
+  EXPECT_TRUE(sawStore);
+}
+
+TEST(BitflipTest, BoolAttrInvertsPreservingClass) {
+  MLIRContext &context = mlir::mutator::mutationContext();
+  auto attr = BoolAttr::get(&context, true);
+  auto flipped = mlir::dyn_cast<BoolAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+  ASSERT_TRUE(flipped);
+  EXPECT_FALSE(flipped.getValue());
+}
+

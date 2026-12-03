@@ -22,6 +22,12 @@ namespace mlir::mutator {
 
 Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
   return TypeSwitch<Attribute, Attribute>(attr)
+      // Keep BoolAttr first: i1 integer attributes satisfy both isa<BoolAttr>
+      // (value-based classof) and isa<IntegerAttr>, so the order decides; the
+      // IntegerAttr branch would rebuild them as plain IntegerAttr.
+      .Case<BoolAttr>([](BoolAttr boolAttr) {
+        return BoolAttr::get(boolAttr.getContext(), !boolAttr.getValue());
+      })
       .Case<IntegerAttr>([&](IntegerAttr intAttr) {
         APInt value = intAttr.getValue();
         unsigned bit = std::uniform_int_distribution<unsigned>(
