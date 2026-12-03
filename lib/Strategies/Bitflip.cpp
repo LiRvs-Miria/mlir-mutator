@@ -9,13 +9,13 @@
 
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/APInt.h"
+#include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/TypeSwitch.h"
 
 #include <algorithm>
 #include <random>
 #include <utility>
-#include <vector>
 
 namespace mlir::mutator {
 
@@ -44,16 +44,20 @@ static Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
       })
       .Case<DenseTypedElementsAttr>(
           [&](DenseTypedElementsAttr denseAttr) -> Attribute {
-        ArrayRef<char> raw = denseAttr.getRawData();
-        if (raw.empty())
-          return Attribute();
-        std::vector<char> bytes(raw.begin(), raw.end());
-        unsigned bit = std::uniform_int_distribution<unsigned>(
-            0, bytes.size() * 8 - 1)(rng);
-        bytes[bit / 8] ^= static_cast<char>(1u << (bit % 8));
-        return DenseElementsAttr::getFromRawBuffer(
-            cast<ShapedType>(denseAttr.getType()), bytes);
-      })
+            int64_t numElements = denseAttr.size();
+            if (numElements == 0)
+              return Attribute();
+            unsigned element = std::uniform_int_distribution<unsigned>(
+                0, numElements - 1)(rng);
+            SmallVector<Attribute> values =
+                llvm::to_vector(denseAttr.getValues<Attribute>());
+            Attribute flipped = flipAttribute(values[element], rng);
+            if (!flipped)
+              return Attribute();
+            values[element] = flipped;
+            return DenseElementsAttr::get(cast<ShapedType>(denseAttr.getType()),
+                                          values);
+          })
       .Default([](Attribute) { return Attribute(); });
 }
 
