@@ -25,19 +25,14 @@ namespace mlir::mutator {
 
 // Legal per-attribute-type fuzzing.
 struct MutatorBitflipPass : impl::MutatorBitflipPassBase<MutatorBitflipPass> {
-  std::mt19937 rng;
-  MutatorBitflipPass() = default;
-  MutatorBitflipPass(MutatorBitflipPassOptions options);
+  using impl::MutatorBitflipPassBase<
+      MutatorBitflipPass>::MutatorBitflipPassBase;
+
   void runOnOperation() override;
 };
 
-MutatorBitflipPass::MutatorBitflipPass(MutatorBitflipPassOptions options) {
-  rngSeed = options.rngSeed;
-  rng.seed(rngSeed);
-}
-
 void MutatorBitflipPass::runOnOperation() {
-  rng.seed(rngSeed);
+  std::mt19937 rng(rngSeed);
 
   ModuleOp root = getOperation();
   Operation *rootOp = root.getOperation();

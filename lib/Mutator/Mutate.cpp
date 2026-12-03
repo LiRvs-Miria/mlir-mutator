@@ -50,7 +50,8 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   // per-call RNG.
   mlir::PassManager pm(&context, "builtin.module");
   mlir::mutator::MutationPipelineOptions pipelineOptions;
-  pipelineOptions.rngSeed = mutationRngSeed;
+  pipelineOptions.bitflip.rngSeed = mutationRngSeed;
+  pipelineOptions.sameSigSwap.rngSeed = mutationRngSeed;
   mlir::mutator::buildMutationPipeline(pm, pipelineOptions);
   if (failed(pm.run(&body.front())))
     return mlir::failure();

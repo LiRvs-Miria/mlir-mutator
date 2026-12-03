@@ -4,13 +4,6 @@
 // Exceptions. See the LICENSE file for details.
 //
 //===----------------------------------------------------------------------===//
-//
-// Framework skeleton only: runOnOperation is intentionally empty. The
-// strategy body lands after the framework is signed off; the transcribed
-// implementation and its probes are stashed in
-// research-survey/projects/mlir-mutator/work/2026-12-02-same-sig-swap-refill.md
-//
-//===----------------------------------------------------------------------===//
 
 #include "Strategies/Passes.h"
 
@@ -23,17 +16,11 @@ namespace mlir::mutator {
 
 struct MutatorSameSigSwapPass
     : impl::MutatorSameSigSwapPassBase<MutatorSameSigSwapPass> {
-  std::mt19937 rng;
-  MutatorSameSigSwapPass() = default;
-  MutatorSameSigSwapPass(MutatorSameSigSwapPassOptions options);
+  using impl::MutatorSameSigSwapPassBase<
+      MutatorSameSigSwapPass>::MutatorSameSigSwapPassBase;
+
   void runOnOperation() override;
 };
-
-MutatorSameSigSwapPass::MutatorSameSigSwapPass(
-    MutatorSameSigSwapPassOptions options) {
-  rngSeed = options.rngSeed;
-  rng.seed(rngSeed);
-}
 
 void MutatorSameSigSwapPass::runOnOperation() {
   // Framework skeleton: no strategy logic yet.

@@ -8,13 +8,16 @@
 #ifndef MUTATOR_STRATEGIES_PIPELINES_H
 #define MUTATOR_STRATEGIES_PIPELINES_H
 
+#include "Strategies/Passes.h"
+
 #include "mlir/Pass/PassManager.h"
 
 namespace mlir::mutator {
 
 struct MutationPipelineOptions {
-  unsigned rngSeed = 0;
+  MutatorBitflipPassOptions bitflip;
   bool enableBitflip = true;
+  MutatorSameSigSwapPassOptions sameSigSwap;
   bool enableSameSigSwap = true;
 };
 

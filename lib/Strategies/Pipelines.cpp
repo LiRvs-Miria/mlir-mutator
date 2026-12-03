@@ -13,16 +13,10 @@ namespace mlir::mutator {
 
 void buildMutationPipeline(OpPassManager &pm,
                            const MutationPipelineOptions &options) {
-  if (options.enableBitflip) {
-    MutatorBitflipPassOptions bitflipOptions;
-    bitflipOptions.rngSeed = options.rngSeed;
-    pm.addPass(createMutatorBitflipPass(bitflipOptions));
-  }
-  if (options.enableSameSigSwap) {
-    MutatorSameSigSwapPassOptions swapOptions;
-    swapOptions.rngSeed = options.rngSeed;
-    pm.addPass(createMutatorSameSigSwapPass(swapOptions));
-  }
+  if (options.enableBitflip)
+    pm.addPass(createMutatorBitflipPass(options.bitflip));
+  if (options.enableSameSigSwap)
+    pm.addPass(createMutatorSameSigSwapPass(options.sameSigSwap));
 }
 
 } // namespace mlir::mutator
