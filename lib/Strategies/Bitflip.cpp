@@ -42,8 +42,11 @@ static Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
             floatAttr.getType(),
             APFloat(floatAttr.getValue().getSemantics(), flipped));
       })
-      .Case<DenseTypedElementsAttr>([&](DenseTypedElementsAttr denseAttr) {
+      .Case<DenseTypedElementsAttr>(
+          [&](DenseTypedElementsAttr denseAttr) -> Attribute {
         ArrayRef<char> raw = denseAttr.getRawData();
+        if (raw.empty())
+          return Attribute();
         std::vector<char> bytes(raw.begin(), raw.end());
         unsigned bit = std::uniform_int_distribution<unsigned>(
             0, bytes.size() * 8 - 1)(rng);
