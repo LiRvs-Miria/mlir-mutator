@@ -5,6 +5,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "Strategies/BitflipUtils.h"
 #include "Strategies/Passes.h"
 
 #include "llvm/ADT/APFloat.h"
@@ -23,44 +24,6 @@ namespace mlir::mutator {
 #include "Strategies/Passes.h.inc"
 
 // Legal per-attribute-type fuzzing.
-static Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
-  return TypeSwitch<Attribute, Attribute>(attr)
-      .Case<IntegerAttr>([&](IntegerAttr intAttr) {
-        APInt value = intAttr.getValue();
-        unsigned bit = std::uniform_int_distribution<unsigned>(
-            0, value.getBitWidth() - 1)(rng);
-        return IntegerAttr::get(
-            intAttr.getType(),
-            value ^ APInt::getOneBitSet(value.getBitWidth(), bit));
-      })
-      .Case<FloatAttr>([&](FloatAttr floatAttr) {
-        APInt bits = floatAttr.getValue().bitcastToAPInt();
-        unsigned bit = std::uniform_int_distribution<unsigned>(
-            0, bits.getBitWidth() - 1)(rng);
-        APInt flipped = bits ^ APInt::getOneBitSet(bits.getBitWidth(), bit);
-        return FloatAttr::get(
-            floatAttr.getType(),
-            APFloat(floatAttr.getValue().getSemantics(), flipped));
-      })
-      .Case<DenseTypedElementsAttr>(
-          [&](DenseTypedElementsAttr denseAttr) -> Attribute {
-            int64_t numElements = denseAttr.size();
-            if (numElements == 0)
-              return Attribute();
-            unsigned element = std::uniform_int_distribution<unsigned>(
-                0, numElements - 1)(rng);
-            SmallVector<Attribute> values =
-                llvm::to_vector(denseAttr.getValues<Attribute>());
-            Attribute flipped = flipAttribute(values[element], rng);
-            if (!flipped)
-              return Attribute();
-            values[element] = flipped;
-            return DenseElementsAttr::get(cast<ShapedType>(denseAttr.getType()),
-                                          values);
-          })
-      .Default([](Attribute) { return Attribute(); });
-}
-
 struct MutatorBitflipPass : impl::MutatorBitflipPassBase<MutatorBitflipPass> {
   std::mt19937 rng;
   MutatorBitflipPass() = default;
