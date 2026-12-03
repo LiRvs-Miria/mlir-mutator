@@ -31,11 +31,13 @@ def Seed_ModuleOp : Seed_Op<"module", [Pure, NoTerminator]> {
     generic MLIR and is recorded verbatim, the way it was loaded.
 
     Ledger semantics: the op records that this input exists as a seed
-    entry; it does not perform any work. The `hash` attribute carries the
-    content fingerprint used for deduplication across the corpus.
+    entry; it does not perform any work. The `hash` attribute is the
+    content identity of the entry: the hex-encoded SHA-1 digest of the
+    input bytes. It is stable across LLVM versions and is the intended
+    deduplication key for corpus and campaign ledgers.
   }];
 
-  let arguments = (ins I64Attr:$hash);
+  let arguments = (ins StrAttr:$hash);
   let regions = (region SizedRegion<1>:$body);
   let results = (outs Seed_EntryType:$entry);
 
@@ -56,7 +58,7 @@ def Seed_BitflipOp : Seed_Op<"bitflip", [Pure, NoTerminator]> {
     value.
   }];
 
-  let arguments = (ins Seed_EntryType:$input, I64Attr:$hash);
+  let arguments = (ins Seed_EntryType:$input, StrAttr:$hash);
   let regions = (region SizedRegion<1>:$body);
   let results = (outs Seed_EntryType:$entry);
 

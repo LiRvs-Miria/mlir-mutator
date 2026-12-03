@@ -18,7 +18,8 @@
 #include "mlir/Parser/Parser.h"
 #include "mlir/Pass/PassManager.h"
 
-#include "llvm/ADT/Hashing.h"
+#include "llvm/ADT/StringExtras.h"
+#include "llvm/Support/SHA1.h"
 #include "llvm/Support/raw_ostream.h"
 
 using namespace mlir;
@@ -34,10 +35,14 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   if (!module)
     return mlir::failure();
 
+  llvm::SHA1 sha;
+  sha.update(input);
+  std::string hash = llvm::toHex(sha.final());
   OpBuilder builder(&context);
+
   OwningOpRef<ModuleOp> entry = mutator::ModuleOp::create(
       builder, module->getLoc(), mutator::EntryType::get(&context),
-      builder.getI64IntegerAttr(static_cast<int64_t>(llvm::hash_value(input))));
+      builder.getStringAttr(hash));
   Block &body = entry->getBody().emplaceBlock();
   OpBuilder::atBlockEnd(&body).clone(*module->getOperation());
 
