@@ -11,8 +11,6 @@
 #include "Mutator/MutationPool.h"
 #include "Strategies/Passes.h"
 
-#include "mlir/Dialect/Arith/IR/ArithDialect.h"
-#include "mlir/Dialect/Func/IR/FuncDialect.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/IR/MLIRContext.h"
@@ -31,7 +29,7 @@ static llvm::cl::opt<bool>
                llvm::cl::desc("Run the mutation adapter over the input files"),
                llvm::cl::init(false));
 
-static llvm::cl::opt<bool> PrintSignaturePool(
+static llvm::cl::opt<bool> PrintMutationPool(
     "print-mutation-pool",
     llvm::cl::desc("Print the mutation pool, one operation name per line"),
     llvm::cl::init(false));
@@ -41,7 +39,7 @@ static llvm::cl::opt<unsigned> MutationRngSeed(
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
     llvm::cl::init(0));
 
-// the output must parse under the consumer's registry.
+// The output must parse under the consumer's registry.
 static int testOneMutate(const uint8_t *Data, size_t Size) {
   llvm::StringRef str(reinterpret_cast<const char *>(Data), Size);
   auto out = mlir::mutator::mutate(str, MutationRngSeed);
@@ -50,11 +48,7 @@ static int testOneMutate(const uint8_t *Data, size_t Size) {
     return 1;
   }
 
-  mlir::DialectRegistry registry;
-  mlir::registerAllDialects(registry);
-  mlir::MLIRContext context(registry);
-  context.disableMultithreading();
-  context.getDiagEngine().registerHandler([](mlir::Diagnostic &) {});
+  mlir::MLIRContext &context = mlir::mutator::mutationContext();
   auto module = mlir::parseSourceString<mlir::ModuleOp>(
       *out, mlir::ParserConfig(&context, /*verifyAfterParse=*/false));
   if (!module) {
@@ -68,18 +62,20 @@ static int testOneMutate(const uint8_t *Data, size_t Size) {
 
 int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
+  // mutate() builds passes directly; these registrations serve the CLI names.
   mlir::registerAllPasses();
   mlir::mutator::registerMutatorBitflipPass();
   mlir::mutator::registerMutatorSameSigSwapPass();
 
+  // Driver registry for parsing inputs and -p pipelines.
   mlir::DialectRegistry registry;
-  registry.insert<mlir::mutator::SeedDialect, mlir::arith::ArithDialect,
-                  mlir::func::FuncDialect>();
+  mlir::registerAllDialects(registry);
+  registry.insert<mlir::mutator::SeedDialect>();
 
   auto [inputFilename, outputFilename] = mlir::registerAndParseCLIOptions(
       argc, argv, "MLIR mutator driver\n", registry);
 
-  if (PrintSignaturePool) {
+  if (PrintMutationPool) {
     for (const std::string &name : mlir::mutator::mutationPool())
       llvm::outs() << name << "\n";
     return 0;
