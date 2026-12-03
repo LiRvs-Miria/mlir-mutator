@@ -1,11 +1,12 @@
 # mlir-mutator
 
-A standalone, out-of-tree MLIR mutator: you feed it MLIR, it prints mutated MLIR.
+Grammar-guided fuzzing infrastructure for MLIR, standalone and
+out-of-tree: you feed it MLIR, it prints mutated MLIR.
 
-mlir-mutator is mutation infrastructure for MLIR fuzzing. Its goal is
-stability, not novelty: a stable, extensible entry point for mutation
-strategies, so compiler fuzzers, academic projects and security researchers
-can plug strategies in instead of rebuilding mutation machinery from scratch.
+Its goal is stability, not novelty: a stable, extensible entry point for
+mutation strategies, so compiler fuzzers, academic projects and security
+researchers can plug strategies in instead of rebuilding mutation
+machinery from scratch.
 
 ## Design direction
 
