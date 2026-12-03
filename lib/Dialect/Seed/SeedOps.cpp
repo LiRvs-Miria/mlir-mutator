@@ -8,9 +8,9 @@
 
 #include "Dialect/Seed/SeedOps.h"
 
-#include "mlir/IR/SymbolTable.h"
-#include "mlir/IR/RegionKindInterface.h"
 #include "mlir/IR/BuiltinOps.h"
+#include "mlir/IR/RegionKindInterface.h"
+#include "mlir/IR/SymbolTable.h"
 #include "llvm/ADT/STLExtras.h"
 
 using namespace mlir::mutator;

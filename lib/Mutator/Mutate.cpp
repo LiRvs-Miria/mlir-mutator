@@ -6,17 +6,17 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mutator/Mutate.h"
-#include "Mutator/MutationPool.h"
 #include "Dialect/Seed/SeedOps.h"
+#include "Mutator/MutationPool.h"
 #include "Strategies/Pipelines.h"
 
 #include "mlir/IR/Block.h"
-#include "mlir/Pass/PassManager.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OwningOpRef.h"
 #include "mlir/Parser/Parser.h"
+#include "mlir/Pass/PassManager.h"
 
 #include "llvm/ADT/Hashing.h"
 #include "llvm/Support/raw_ostream.h"
@@ -30,8 +30,7 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   // Gate parsing on verification so in-tree and hook paths agree: every module
   // handed to the mutation passes is already semantically valid.
   ParserConfig parserConfig(&context, /*verifyAfterParse=*/true);
-  auto module =
-      mlir::parseSourceString<mlir::ModuleOp>(input, parserConfig);
+  auto module = mlir::parseSourceString<mlir::ModuleOp>(input, parserConfig);
   if (!module)
     return mlir::failure();
 

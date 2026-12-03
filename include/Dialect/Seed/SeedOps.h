@@ -9,11 +9,11 @@
 #ifndef MUTATOR_SEEDOPS_H
 #define MUTATOR_SEEDOPS_H
 
-#include "mlir/IR/QuantStorageTypeInterface.h"
-#include "mlir/IR/DialectInterface.h"
 #include "mlir/Bytecode/BytecodeOpInterface.h"
 #include "mlir/IR/Dialect.h"
+#include "mlir/IR/DialectInterface.h"
 #include "mlir/IR/OpDefinition.h"
+#include "mlir/IR/QuantStorageTypeInterface.h"
 #include "mlir/Interfaces/SideEffectInterfaces.h"
 
 #include "Dialect/Seed/SeedDialect.h"

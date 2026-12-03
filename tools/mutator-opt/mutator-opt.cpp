@@ -25,9 +25,10 @@
 #include "llvm/Support/InitLLVM.h"
 #include "llvm/Support/MemoryBuffer.h"
 
-static llvm::cl::opt<bool> MutateMode(
-    "mutate", llvm::cl::desc("Run the mutation adapter over the input files"),
-    llvm::cl::init(false));
+static llvm::cl::opt<bool>
+    MutateMode("mutate",
+               llvm::cl::desc("Run the mutation adapter over the input files"),
+               llvm::cl::init(false));
 
 static llvm::cl::opt<bool> PrintSignaturePool(
     "print-mutation-pool",
@@ -90,7 +91,7 @@ int main(int argc, char **argv) {
                  << ec.message() << "\n";
     return 1;
   }
-  return mlir::asMainReturnCode(mlir::MlirOptMain(
-      llvm::outs(), std::move(*buffer), registry,
-      mlir::MlirOptMainConfig::createFromCLOptions()));
+  return mlir::asMainReturnCode(
+      mlir::MlirOptMain(llvm::outs(), std::move(*buffer), registry,
+                        mlir::MlirOptMainConfig::createFromCLOptions()));
 }

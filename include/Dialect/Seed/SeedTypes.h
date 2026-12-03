@@ -9,8 +9,8 @@
 #ifndef MUTATOR_SEEDTYPES_H
 #define MUTATOR_SEEDTYPES_H
 
-#include "mlir/IR/QuantStorageTypeInterface.h"
 #include "mlir/IR/BuiltinTypes.h"
+#include "mlir/IR/QuantStorageTypeInterface.h"
 
 #define GET_TYPEDEF_CLASSES
 #include "Dialect/Seed/SeedOpsTypes.h.inc"

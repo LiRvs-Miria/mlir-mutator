@@ -9,9 +9,9 @@
 
 #include "llvm/ADT/StringRef.h"
 
-#include <cstring>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 using namespace mlir;
 

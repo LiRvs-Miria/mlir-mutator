@@ -9,8 +9,8 @@
 #include "Dialect/Seed/SeedTypes.h"
 
 #include "Dialect/Seed/SeedDialect.h"
-#include "mlir/IR/DialectInterface.h"
 #include "mlir/IR/DialectImplementation.h"
+#include "mlir/IR/DialectInterface.h"
 #include "llvm/ADT/TypeSwitch.h"
 
 using namespace mlir;
