@@ -27,6 +27,18 @@ The working direction was announced in the
   - report transforms — dedup, aggregation, output shapes
 - **Strategies plug in as passes.**
 
+## Concurrency model
+
+The mutator keeps one process-wide MLIR context: built on first use,
+lives until process exit, never destructed. The ownership contract lives
+in `include/Mutator/MutationPool.h`.
+
+Mutation is single-threaded per process and is not safe for concurrent
+use within one process. Parallel campaigns scale through libFuzzer's
+multi-process modes (`-jobs=N -workers=M`, `-fork=N`): every process
+holds its own context and mutator state, processes share nothing, and
+there is no cross-process locking.
+
 ## Consumers
 
 - The in-tree MLIR fuzz target
