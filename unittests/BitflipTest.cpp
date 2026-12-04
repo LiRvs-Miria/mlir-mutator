@@ -99,7 +99,7 @@ TEST(BitflipTest, DenseIntFlipsExactlyOneBitOfOneElement) {
   EXPECT_EQ(changed, 1u);
 }
 
-TEST(BitflipTest, DenseSplatFlipsExactlyOneElement) {
+TEST(BitflipTest, DenseSplatFlipsStoredValue) {
   MLIRContext context;
   RankedTensorType type =
       RankedTensorType::get({4}, IntegerType::get(&context, 32));
@@ -107,13 +107,10 @@ TEST(BitflipTest, DenseSplatFlipsExactlyOneElement) {
   auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(
       mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
-  SmallVector<APInt> before = llvm::to_vector(attr.getValues<APInt>());
-  SmallVector<APInt> after = llvm::to_vector(flipped.getValues<APInt>());
-  unsigned changed = 0;
-  for (size_t i = 0; i < before.size(); ++i)
-    if (!after[i].eq(before[i]))
-      ++changed;
-  EXPECT_EQ(changed, 1u);
+  ASSERT_TRUE(flipped.isSplat());
+  APInt diff =
+      flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
+  EXPECT_EQ(diff.popcount(), 1u);
 }
 
 TEST(BitflipTest, DenseI1PackedFlipsExactlyOneElement) {
@@ -223,3 +220,30 @@ TEST(BitflipTest, BoolAttrInvertsPreservingClass) {
   EXPECT_FALSE(flipped.getValue());
 }
 
+
+TEST(BitflipTest, HugeSplatFlipsStoredValue) {
+  MLIRContext context;
+  RankedTensorType type = RankedTensorType::get(
+      {4294967296}, IntegerType::get(&context, 32));
+  auto attr = DenseElementsAttr::get(type, APInt(32, 1));
+  ASSERT_TRUE(attr.isSplat());
+  auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(
+      mlir::mutator::flipAttribute(attr, testRng()));
+  ASSERT_TRUE(flipped);
+  ASSERT_TRUE(flipped.isSplat());
+  APInt diff =
+      flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
+  EXPECT_EQ(diff.popcount(), 1u);
+}
+
+TEST(BitflipTest, HugeNonSplatIsSkipped) {
+  MLIRContext context;
+  RankedTensorType type = RankedTensorType::get(
+      {5000}, IntegerType::get(&context, 32));
+  llvm::SmallVector<APInt> values;
+  for (unsigned i = 0; i < 5000; ++i)
+    values.push_back(APInt(32, i));
+  auto attr = DenseElementsAttr::get(type, values);
+  ASSERT_FALSE(attr.isSplat());
+  EXPECT_FALSE(mlir::mutator::flipAttribute(attr, testRng()));
+}

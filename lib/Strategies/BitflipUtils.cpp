@@ -20,6 +20,9 @@
 
 namespace mlir::mutator {
 
+// Element-wise flips materialize one attribute per element.
+static constexpr int64_t kMaxElementwiseDenseElements = 4096;
+
 Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
   return TypeSwitch<Attribute, Attribute>(attr)
       // Keep BoolAttr first: i1 integer attributes satisfy both isa<BoolAttr>
@@ -48,20 +51,37 @@ Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
       })
       .Case<DenseTypedElementsAttr>(
           [&](DenseTypedElementsAttr denseAttr) -> Attribute {
-        int64_t numElements = denseAttr.size();
-        if (numElements == 0)
-          return Attribute();
-        unsigned element = std::uniform_int_distribution<unsigned>(
-            0, numElements - 1)(rng);
-        SmallVector<Attribute> values =
-            llvm::to_vector(denseAttr.getValues<Attribute>());
-        Attribute flipped = flipAttribute(values[element], rng);
-        if (!flipped)
-          return Attribute();
-        values[element] = flipped;
-        return DenseElementsAttr::get(
-            cast<ShapedType>(denseAttr.getType()), values);
-      })
+            int64_t numElements = denseAttr.size();
+            auto flipSplat = [&]() -> Attribute {
+              Attribute value = denseAttr.getSplatValue<Attribute>();
+              Attribute flipped = flipAttribute(value, rng);
+              if (!flipped)
+                return Attribute();
+              return DenseElementsAttr::get(
+                  cast<ShapedType>(denseAttr.getType()), flipped);
+            };
+            switch (numElements) {
+            case 0:
+              return Attribute();
+            case 1:
+              return flipSplat();
+            default:
+              if (denseAttr.isSplat())
+                return flipSplat();
+              if (numElements > kMaxElementwiseDenseElements)
+                return Attribute();
+              unsigned element = std::uniform_int_distribution<unsigned>(
+                  0, numElements - 1)(rng);
+              SmallVector<Attribute> values =
+                  llvm::to_vector(denseAttr.getValues<Attribute>());
+              Attribute flipped = flipAttribute(values[element], rng);
+              if (!flipped)
+                return Attribute();
+              values[element] = flipped;
+              return DenseElementsAttr::get(
+                  cast<ShapedType>(denseAttr.getType()), values);
+            }
+          })
       .Default([](Attribute) { return Attribute(); });
 }
 
