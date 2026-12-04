@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # mlir-mutator's test suite runs the in-tree mlir-opt-fuzzer, which is still
+  # under review (#239171). Build the fork branch that carries it; switch to
+  # llvm/llvm-project main once the target lands upstream.
+  LLVM_REPOSITORY: https://github.com/LiRvs-Miria/llvm-project.git
+  LLVM_BRANCH: mlir-opt-fuzzer-engine
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPRESS: 1
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build ccache clang lld python3 git
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ runner.os }}-llvm-${{ env.LLVM_BRANCH }}-${{ hashFiles('.github/workflows/ci.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-llvm-${{ env.LLVM_BRANCH }}-
+
+      - name: Check out LLVM
+        run: |
+          git clone --depth 1 --branch "$LLVM_BRANCH" "$LLVM_REPOSITORY" llvm-project
+
+      - name: Configure LLVM/MLIR
+        run: |
+          ccache --max-size="$CCACHE_MAXSIZE"
+          cmake -S llvm-project/llvm -B llvm-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_ENABLE_ASSERTIONS=ON \
+            -DLLVM_ENABLE_PROJECTS=mlir \
+            -DLLVM_TARGETS_TO_BUILD=host \
+            -DLLVM_INCLUDE_TESTS=OFF \
+            -DLLVM_INCLUDE_EXAMPLES=OFF \
+            -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_BUILD_EXAMPLES=OFF \
+            -DLLVM_BUILD_BENCHMARKS=OFF \
+            -DMLIR_INCLUDE_TESTS=OFF \
+            -DMLIR_BUILD_EXAMPLES=OFF \
+            -DLLVM_ENABLE_BINDINGS=OFF \
+            -DLLVM_ENABLE_ZSTD=OFF \
+            -DLLVM_ENABLE_ZLIB=OFF \
+            -DLLVM_ENABLE_LIBXML2=OFF \
+            -DLLVM_ENABLE_TERMINFO=OFF \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build LLVM/MLIR tools
+        run: |
+          cmake --build llvm-build --target \
+            mlir-opt mlir-opt-fuzzer mlir-tblgen FileCheck not count llvm-config \
+            -j2
+
+      - name: Configure mlir-mutator
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DMLIR_BUILD_DIR="$PWD/llvm-build" \
+            -DMLIRMUTATOR_INCLUDE_TESTS=ON
+
+      - name: Build and test
+        run: |
+          cmake --build build --target check-mlir-mutator -j2
