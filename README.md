@@ -65,6 +65,11 @@ implementation; the first slice is minimal shapes of the `seed`,
 `population` and `report` dialects plus minimal mutation transforms, mutation
 analysis, coverage analysis, result analysis, and report transforms.
 
+## Roadmap
+
+The first milestone series closes the loop from one strategy to a campaign
+report; see [ROADMAP.md](ROADMAP.md).
+
 ## Building
 
 Requires an LLVM/MLIR build (or install) with MLIR enabled, built with
