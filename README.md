@@ -10,6 +10,10 @@ mutation strategies, so compiler fuzzers, academic projects and security
 researchers can plug strategies in instead of rebuilding mutation
 machinery from scratch.
 
+This project is an MLIR mutation infrastructure in the early stages of
+development. As an infrastructure, this is a long-term project. See
+ROADMAP.md for the plan and the GitHub milestones for progress.
+
 ## Design direction
 
 The working direction was announced in the
@@ -29,23 +33,46 @@ The working direction was announced in the
   - report transforms — dedup, aggregation, output shapes
 - **Strategies plug in as passes.**
 
-## Concurrency model
+## Usage
 
-The mutator keeps one process-wide MLIR context: built on first use,
-lives until process exit, never destructed. The ownership contract lives
-in `include/Mutator/MutationPool.h`.
+You can use `mlir-mutator` from the command line or as a library.
 
-Mutation is single-threaded per process and is not safe for concurrent
-use within one process. Parallel campaigns scale through libFuzzer's
-multi-process modes (`-jobs=N -workers=M`, `-fork=N`): every process
-holds its own context and mutator state, processes share nothing, and
-there is no cross-process locking.
+**From the command line:**
+```mlir
+// test/Mutator/mutate-float.mlir
+module {
+  func.func @f() {
+    %0 = arith.constant 1.0 : f32
+    return
+  }
+}
+```
+
+```sh
+./build/bin/mutator-opt --mutate --mutation-rng-seed=2 test/Mutator/mutate-float.mlir
+```
+`mutator-opt` prints the mutated MLIR to stdout.
+```mlir
+module {
+  func.func @f() {
+    %cst = arith.constant 1.00097656 : f32
+    return
+  }
+}
+```
+You can change the `--mutation-rng-seed` argument to inspect various
+mutation results.
+
+**As a library:**
+See the
+[in-tree fuzz target](https://github.com/LiRvs-Miria/llvm-project/tree/mlir-opt-fuzzer/mlir/tools/mlir-opt-fuzzer)
+for a working library consumer.
 
 ## Consumers
 
 - The in-tree MLIR fuzz target
   ([llvm-project PR #239171](https://github.com/llvm/llvm-project/pull/239171)):
-  mlir-mutator provides its out-of-tree mutation infrastructure; the
+  `mlir-mutator` provides its out-of-tree mutation infrastructure; the
   in-tree piece stays deliberately thin.
 - Further consumers (e.g. dbgfuzz) integrate via dedicated adapters.
 
@@ -57,18 +84,6 @@ output (the `fuzzing-campaign` ledger model):
 - `docs/templates/campaign-meta-issue.md` — the campaign thread skeleton
   (adopted from the
   [reporting-advice thread](https://discourse.llvm.org/t/seeking-advice-on-reporting-100-mlir-bugs-found-by-an-automated-testing-tool/92920/18))
-
-## Status
-
-Scaffolding stage. The design contract is written before any
-implementation; the first slice is minimal shapes of the `seed`,
-`population` and `report` dialects plus minimal mutation transforms, mutation
-analysis, coverage analysis, result analysis, and report transforms.
-
-## Roadmap
-
-The first milestone series closes the loop from one strategy to a campaign
-report; see [ROADMAP.md](ROADMAP.md).
 
 ## Building
 
@@ -86,9 +101,6 @@ cmake -S . -B build -DMLIR_BUILD_DIR=$HOME/mlir-fuzz-build \
 cmake --build build
 ```
 
-`mutator-opt` is the mutator driver: feed it MLIR, it prints mutated
-MLIR.
-
 ## Testing
 
 Lit + FileCheck based, following MLIR conventions. The test suite
@@ -100,7 +112,31 @@ cmake --build build --target check-mlir-mutator
 ```
 
 Currently the suite runs the in-tree mlir-opt-fuzzer cases, the
-designated consumer of this project.
+designated consumer of this project. gtest unit tests (`MutatorTests`)
+run as part of `check-mlir-mutator` and can also be run separately via
+`check-mlir-mutator-unit`.
+
+## Concurrency model
+
+The mutator keeps one process-wide MLIR context: built on first use,
+lives until process exit, never destructed. The ownership contract lives
+in `include/Mutator/MutationPool.h`.
+
+Mutation is single-threaded per process and is not safe for concurrent
+use within one process. Parallel campaigns scale through libFuzzer's
+multi-process modes (`-jobs=N -workers=M`, `-fork=N`): every process
+holds its own context and mutator state, processes share nothing, and
+there is no cross-process locking.
+
+## Reporting issues
+
+Open a new issue on the
+[issue tracker](https://github.com/LiRvs-Miria/mlir-mutator/issues).
+
+An issue description should include:
+- minimal seed `*.mlir`
+- full `mutator-opt` invocation
+- LLVM/MLIR version or commit
 
 ## License
 
