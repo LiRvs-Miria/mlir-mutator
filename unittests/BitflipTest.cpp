@@ -34,12 +34,16 @@ std::mt19937 &testRng() {
   return rng;
 }
 
+// Pass statistics are llvm::Statistic-based and only exist in builds with
+// LLVM_ENABLE_STATS; the accessors below do not compile otherwise.
+#if LLVM_ENABLE_STATS
 unsigned statValue(Pass *pass, StringRef name) {
   for (Pass::Statistic *stat : pass->getStatistics())
     if (StringRef(stat->getName()) == name)
       return stat->getValue();
   return ~0u;
 }
+#endif // LLVM_ENABLE_STATS
 } // namespace
 
 TEST(BitflipTest, IntFlipsExactlyOneBit) {
@@ -145,6 +149,7 @@ TEST(BitflipTest, UnsupportedAttrReturnsNull) {
   EXPECT_FALSE(mlir::mutator::flipAttribute(attr, testRng()));
 }
 
+#if LLVM_ENABLE_STATS
 TEST(BitflipPassStats, SingleConstantAttemptAndHit) {
   MLIRContext &context = mlir::mutator::mutationContext();
   auto module = mlir::parseSourceString<ModuleOp>(
@@ -184,6 +189,7 @@ TEST(BitflipPassStats, EmptyDenseNoHit) {
   EXPECT_EQ(statValue(raw, "num-hits"), 0u);
   EXPECT_EQ(statValue(raw, "num-restores"), 0u);
 }
+#endif // LLVM_ENABLE_STATS
 
 TEST(BitflipPassScope, NonConstantAttrsUntouched) {
   MLIRContext &context = mlir::mutator::mutationContext();
