@@ -108,8 +108,7 @@ TEST(BitflipTest, DenseSplatFlipsStoredValue) {
       mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   ASSERT_TRUE(flipped.isSplat());
-  APInt diff =
-      flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
+  APInt diff = flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
   EXPECT_EQ(diff.popcount(), 1u);
 }
 
@@ -192,7 +191,8 @@ TEST(BitflipPassScope, NonConstantAttrsUntouched) {
       "module {\n"
       "  llvm.func @f(%p: !llvm.ptr, %v: i32) {\n"
       "    %c = arith.constant 1 : i32\n"
-      "    llvm.store %v, %p atomic monotonic <alignment = 16> : i32, !llvm.ptr\n"
+      "    llvm.store %v, %p atomic monotonic <alignment = 16> : i32, "
+      "!llvm.ptr\n"
       "    llvm.return\n"
       "  }\n"
       "}",
@@ -206,8 +206,8 @@ TEST(BitflipPassScope, NonConstantAttrsUntouched) {
   bool sawStore = false;
   module->walk([&](mlir::LLVM::StoreOp store) {
     sawStore = true;
-    EXPECT_TRUE(isa<mlir::LLVM::AtomicOrderingAttr>(
-        store->getAttr("ordering")));
+    EXPECT_TRUE(
+        isa<mlir::LLVM::AtomicOrderingAttr>(store->getAttr("ordering")));
   });
   EXPECT_TRUE(sawStore);
 }
@@ -215,31 +215,30 @@ TEST(BitflipPassScope, NonConstantAttrsUntouched) {
 TEST(BitflipTest, BoolAttrInvertsPreservingClass) {
   MLIRContext &context = mlir::mutator::mutationContext();
   auto attr = BoolAttr::get(&context, true);
-  auto flipped = mlir::dyn_cast<BoolAttr>(mlir::mutator::flipAttribute(attr, testRng()));
+  auto flipped =
+      mlir::dyn_cast<BoolAttr>(mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   EXPECT_FALSE(flipped.getValue());
 }
 
-
 TEST(BitflipTest, HugeSplatFlipsStoredValue) {
   MLIRContext context;
-  RankedTensorType type = RankedTensorType::get(
-      {4294967296}, IntegerType::get(&context, 32));
+  RankedTensorType type =
+      RankedTensorType::get({4294967296}, IntegerType::get(&context, 32));
   auto attr = DenseElementsAttr::get(type, APInt(32, 1));
   ASSERT_TRUE(attr.isSplat());
   auto flipped = mlir::dyn_cast<DenseTypedElementsAttr>(
       mlir::mutator::flipAttribute(attr, testRng()));
   ASSERT_TRUE(flipped);
   ASSERT_TRUE(flipped.isSplat());
-  APInt diff =
-      flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
+  APInt diff = flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
   EXPECT_EQ(diff.popcount(), 1u);
 }
 
 TEST(BitflipTest, HugeNonSplatIsSkipped) {
   MLIRContext context;
-  RankedTensorType type = RankedTensorType::get(
-      {5000}, IntegerType::get(&context, 32));
+  RankedTensorType type =
+      RankedTensorType::get({5000}, IntegerType::get(&context, 32));
   llvm::SmallVector<APInt> values;
   for (unsigned i = 0; i < 5000; ++i)
     values.push_back(APInt(32, i));
