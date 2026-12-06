@@ -1,0 +1,33 @@
+name: "Check code formatting"
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code-format:
+    name: "Check code formatting"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format
+
+      - name: Check formatting of changed files
+        run: |
+          git diff --name-only HEAD~1 -- tools lib include unittests \
+            | grep -E '\.(cpp|h)$' \
+            | xargs -r clang-format --dry-run --Werror

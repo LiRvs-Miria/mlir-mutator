@@ -1,6 +1,6 @@
 # mlir-mutator
 
-[![CI](https://github.com/LiRvs-Miria/mlir-mutator/actions/workflows/ci.yml/badge.svg)](https://github.com/LiRvs-Miria/mlir-mutator/actions/workflows/ci.yml)
+[![CI](https://github.com/LiRvs-Miria/mlir-mutator/actions/workflows/build-ci.yml/badge.svg)](https://github.com/LiRvs-Miria/mlir-mutator/actions/workflows/build-ci.yml)
 
 Grammar-guided fuzzing infrastructure for MLIR, standalone and
 out-of-tree: you feed it MLIR, it prints mutated MLIR.
