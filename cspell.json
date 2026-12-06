@@ -1,0 +1,25 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "words": [
+    "MLIR",
+    "mlir",
+    "ASan",
+    "UBSan",
+    "arith",
+    "bitflip",
+    "ccache",
+    "dedup",
+    "rng",
+    "RNG",
+    "TableGen",
+    "tblgen",
+    "mutator",
+    "mutators"
+  ],
+  "ignorePaths": [
+    "build/**",
+    "build-release/**",
+    "docs/design/2026-12-06-help-declutter-and-stats-abi-split.md"
+  ]
+}
