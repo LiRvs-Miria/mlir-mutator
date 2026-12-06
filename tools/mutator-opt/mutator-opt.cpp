@@ -24,20 +24,22 @@
 #include "llvm/Support/InitLLVM.h"
 #include "llvm/Support/MemoryBuffer.h"
 
+static llvm::cl::OptionCategory MutatorOptions("mutator-opt options");
+
 static llvm::cl::opt<bool>
     MutateMode("mutate",
                llvm::cl::desc("Run the mutation adapter over the input files"),
-               llvm::cl::init(false));
+               llvm::cl::init(false), llvm::cl::cat(MutatorOptions));
 
 static llvm::cl::opt<bool> PrintMutationPool(
     "print-mutation-pool",
     llvm::cl::desc("Print the mutation pool, one operation name per line"),
-    llvm::cl::init(false));
+    llvm::cl::init(false), llvm::cl::cat(MutatorOptions));
 
 static llvm::cl::opt<unsigned> MutationRngSeed(
     "mutation-rng-seed",
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
-    llvm::cl::init(0));
+    llvm::cl::init(0), llvm::cl::cat(MutatorOptions));
 
 // The output must parse under the consumer's registry.
 static int testOneMutate(const uint8_t *Data, size_t Size) {
@@ -72,8 +74,12 @@ int main(int argc, char **argv) {
   mlir::registerAllDialects(registry);
   registry.insert<mlir::mutator::SeedDialect>();
 
-  auto [inputFilename, outputFilename] = mlir::registerAndParseCLIOptions(
-      argc, argv, "MLIR mutator driver\n", registry);
+  auto helpHeader = mlir::registerCLIOptions("MLIR mutator driver\n", registry);
+  // Keep --help focused on the driver's own options. Unrelated LLVM/MLIR
+  // options stay registered and functional; they are hidden from the listing.
+  llvm::cl::HideUnrelatedOptions(MutatorOptions);
+  auto [inputFilename, outputFilename] =
+      mlir::parseCLIOptions(argc, argv, helpHeader);
 
   if (PrintMutationPool) {
     for (const std::string &name : mlir::mutator::mutationPool())
