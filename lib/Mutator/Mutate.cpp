@@ -16,6 +16,7 @@
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OwningOpRef.h"
 #include "mlir/Parser/Parser.h"
+#include "mlir/Pass/PassInstrumentation.h"
 #include "mlir/Pass/PassManager.h"
 
 #include "llvm/ADT/StringExtras.h"
@@ -23,6 +24,20 @@
 #include "llvm/Support/raw_ostream.h"
 
 using namespace mlir;
+
+namespace {
+
+class MutationStatsInstrumentation : public mlir::PassInstrumentation {
+public:
+  void runAfterPass(mlir::Pass *pass, mlir::Operation *) override {
+    mutator::mutationStatsCollector().recordPass(*pass);
+  }
+  void runAfterPassFailed(mlir::Pass *pass, mlir::Operation *op) override {
+    runAfterPass(pass, op);
+  }
+};
+
+} // namespace
 
 llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
                                                    unsigned mutationRngSeed) {
@@ -49,6 +64,7 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   // Transform passes over the inner module; mutationRngSeed drives the
   // per-call RNG.
   mlir::PassManager pm(&context, "builtin.module");
+  pm.addInstrumentation(std::make_unique<MutationStatsInstrumentation>());
   mlir::mutator::MutationPipelineOptions pipelineOptions;
   pipelineOptions.bitflip.rngSeed = mutationRngSeed;
   pipelineOptions.sameSigSwap.rngSeed = mutationRngSeed;

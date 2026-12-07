@@ -2,6 +2,22 @@
 set(MLIRMUTATOR_TOOLS_DIR ${LLVM_RUNTIME_OUTPUT_INTDIR})
 set(MLIRMUTATOR_LIB_DIR ${LLVM_LIBRARY_OUTPUT_INTDIR})
 
+# Whether mutation pass statistics exist in this build. Mirrors the rule in
+# llvm/ADT/Statistic.h: stats compile in when assertions are on or the linked
+# LLVM build forces them (baked into its generated llvm-config.h).
+set(MLIRMUTATOR_LLVM_FORCE_ENABLE_STATS 0)
+if(EXISTS "${MLIR_BUILD_DIR}/include/llvm/Config/llvm-config.h")
+  file(READ "${MLIR_BUILD_DIR}/include/llvm/Config/llvm-config.h" llvm_config_h)
+  if(llvm_config_h MATCHES "#define LLVM_FORCE_ENABLE_STATS 1")
+    set(MLIRMUTATOR_LLVM_FORCE_ENABLE_STATS 1)
+  endif()
+endif()
+if(LLVM_ENABLE_ASSERTIONS OR MLIRMUTATOR_LLVM_FORCE_ENABLE_STATS)
+  set(MLIRMUTATOR_HAVE_STATS 1)
+else()
+  set(MLIRMUTATOR_HAVE_STATS 0)
+endif()
+
 configure_lit_site_cfg(
   ${CMAKE_CURRENT_SOURCE_DIR}/lit.site.cfg.py.in
   ${CMAKE_CURRENT_BINARY_DIR}/lit.site.cfg.py

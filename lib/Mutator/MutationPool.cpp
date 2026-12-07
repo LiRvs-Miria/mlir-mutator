@@ -15,8 +15,11 @@
 #include "mlir/InitAllDialects.h"
 
 #include "llvm/ADT/Statistic.h"
+#include "llvm/Support/Format.h"
+#include "llvm/Support/raw_ostream.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,6 +56,38 @@ const std::vector<std::string> &mutationPool() {
     return names;
   }();
   return pool;
+}
+
+void MutationStatsCollector::recordPass(Pass &pass) {
+#if LLVM_ENABLE_STATS
+  for (Pass::Statistic *stat : pass.getStatistics()) {
+    const std::uint64_t value = stat->getValue();
+    if (StringRef(stat->getName()) == "num-attempts")
+      attempts_ += value;
+    else if (StringRef(stat->getName()) == "num-hits")
+      hits_ += value;
+    else if (StringRef(stat->getName()) == "num-restores")
+      restores_ += value;
+  }
+#endif // NoopStatistic has no getName(); non-stats builds count zeros.
+}
+
+MutationStats MutationStatsCollector::snapshot() const {
+  return {attempts_, hits_, restores_};
+}
+
+raw_ostream &operator<<(raw_ostream &os, const MutationStats &stats) {
+  const double hitRate =
+      stats.attempts == 0 ? 0.0 : 100.0 * stats.hits / stats.attempts;
+  os << "mutation stats: attempts=" << stats.attempts << " hits=" << stats.hits
+     << " restores=" << stats.restores
+     << llvm::format(" hit-rate=%.2f%%", hitRate) << "\n";
+  return os;
+}
+
+MutationStatsCollector &mutationStatsCollector() {
+  static MutationStatsCollector c; // function-local: no TU-scope static ctor
+  return c;
 }
 
 } // namespace mlir::mutator

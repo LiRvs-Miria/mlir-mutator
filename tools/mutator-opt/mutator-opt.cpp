@@ -19,6 +19,7 @@
 #include "mlir/Parser/Parser.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 
+#include "llvm/ADT/Statistic.h"
 #include "llvm/FuzzMutate/FuzzerCLI.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/InitLLVM.h"
@@ -40,6 +41,13 @@ static llvm::cl::opt<unsigned> MutationRngSeed(
     "mutation-rng-seed",
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
     llvm::cl::init(0), llvm::cl::cat(MutatorOptions));
+
+#if LLVM_ENABLE_STATS
+static llvm::cl::opt<bool> MutatorStats(
+    "mutator-stats",
+    llvm::cl::desc("Print aggregated mutation statistics before exit"),
+    llvm::cl::init(false), llvm::cl::cat(MutatorOptions));
+#endif
 
 // The output must parse under the consumer's registry.
 static int testOneMutate(const uint8_t *Data, size_t Size) {
@@ -87,8 +95,14 @@ int main(int argc, char **argv) {
     return 0;
   }
 
-  if (MutateMode)
-    return llvm::runFuzzerOnInputs(argc, argv, testOneMutate);
+  if (MutateMode) {
+    int status = llvm::runFuzzerOnInputs(argc, argv, testOneMutate);
+#if LLVM_ENABLE_STATS
+    if (MutatorStats)
+      llvm::errs() << mlir::mutator::mutationStatsCollector().snapshot();
+#endif
+    return status;
+  }
 
   auto buffer = llvm::MemoryBuffer::getFileOrSTDIN(inputFilename);
   if (std::error_code ec = buffer.getError()) {

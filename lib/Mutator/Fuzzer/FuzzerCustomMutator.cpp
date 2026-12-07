@@ -6,12 +6,22 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mutator/Mutate.h"
+#include "Mutator/MutationPool.h"
 
+#include "llvm/ADT/Statistic.h"
 #include "llvm/ADT/StringRef.h"
+#include "llvm/Support/CommandLine.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+
+#if LLVM_ENABLE_STATS
+static llvm::cl::opt<bool> MutatorStats(
+    "mutator-stats",
+    llvm::cl::desc("print aggregated mutation statistics at process exit"),
+    llvm::cl::init(false));
+#endif
 
 using namespace mlir;
 
@@ -19,6 +29,18 @@ extern "C" std::size_t LLVMFuzzerCustomMutator(std::uint8_t *Data,
                                                std::size_t Size,
                                                std::size_t MaxSize,
                                                unsigned mutationRngSeed) {
+#if LLVM_ENABLE_STATS
+  // Register the statistics printer for per-process exit dumps
+  static const bool statsPrinterRegistered = [] {
+    atexit(+[] {
+      if (MutatorStats)
+        llvm::errs() << mlir::mutator::mutationStatsCollector().snapshot();
+    });
+    return true;
+  }();
+  (void)statsPrinterRegistered;
+#endif
+
   // Nothing to mutate
   if (Size == 0)
     return 0;

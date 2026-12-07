@@ -88,3 +88,6 @@ if config.enable_assertions:
     config.available_features.add("asserts")
 else:
     config.available_features.add("noasserts")
+
+if config.mlir_mutator_have_stats == "1":
+    config.available_features.add("statistics")
