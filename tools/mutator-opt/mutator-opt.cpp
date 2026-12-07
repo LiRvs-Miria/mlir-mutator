@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Dialect/Seed/SeedDialect.h"
+#include "Mutator/DriverAdapter/DriverAdapterStats.h"
 #include "Mutator/Mutate.h"
 #include "Mutator/MutationPool.h"
 #include "Strategies/Passes.h"
@@ -19,7 +20,6 @@
 #include "mlir/Parser/Parser.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 
-#include "llvm/ADT/Statistic.h"
 #include "llvm/FuzzMutate/FuzzerCLI.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/InitLLVM.h"
@@ -41,13 +41,6 @@ static llvm::cl::opt<unsigned> MutationRngSeed(
     "mutation-rng-seed",
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
     llvm::cl::init(0), llvm::cl::cat(MutatorOptions));
-
-#if LLVM_ENABLE_STATS
-static llvm::cl::opt<bool> MutatorStats(
-    "mutator-stats",
-    llvm::cl::desc("Print aggregated mutation statistics before exit"),
-    llvm::cl::init(false), llvm::cl::cat(MutatorOptions));
-#endif
 
 // The output must parse under the consumer's registry.
 static int testOneMutate(const uint8_t *Data, size_t Size) {
@@ -82,6 +75,9 @@ int main(int argc, char **argv) {
   mlir::registerAllDialects(registry);
   registry.insert<mlir::mutator::SeedDialect>();
 
+  // Driver-owned options must register before command-line parsing.
+  mlir::mutator::driver_adapter::enableStatsPrinting(MutatorOptions);
+
   auto helpHeader = mlir::registerCLIOptions("MLIR mutator driver\n", registry);
   // Keep --help focused on the driver's own options. Unrelated LLVM/MLIR
   // options stay registered and functional; they are hidden from the listing.
@@ -95,14 +91,8 @@ int main(int argc, char **argv) {
     return 0;
   }
 
-  if (MutateMode) {
-    int status = llvm::runFuzzerOnInputs(argc, argv, testOneMutate);
-#if LLVM_ENABLE_STATS
-    if (MutatorStats)
-      llvm::errs() << mlir::mutator::mutationStatsCollector().snapshot();
-#endif
-    return status;
-  }
+  if (MutateMode)
+    return llvm::runFuzzerOnInputs(argc, argv, testOneMutate);
 
   auto buffer = llvm::MemoryBuffer::getFileOrSTDIN(inputFilename);
   if (std::error_code ec = buffer.getError()) {

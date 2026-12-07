@@ -7,4 +7,5 @@ target_link_libraries(MutatorCore PUBLIC
   MutatorSeedDialect
 )
 
-add_subdirectory(Fuzzer)
+add_subdirectory(FuzzerAdapter)
+add_subdirectory(DriverAdapter)

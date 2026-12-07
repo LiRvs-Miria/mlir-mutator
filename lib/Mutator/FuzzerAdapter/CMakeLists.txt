@@ -1,0 +1,2 @@
+add_library(MutatorFuzzerAdapter STATIC FuzzerCustomMutator.cpp)
+target_link_libraries(MutatorFuzzerAdapter PUBLIC MutatorCore)
