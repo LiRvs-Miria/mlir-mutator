@@ -59,7 +59,7 @@ static int testOneMutate(const uint8_t *Data, size_t Size) {
     return 1;
   }
 
-  llvm::outs() << *out;
+  llvm::outs() << *out << "\n";
   return 0;
 }
 

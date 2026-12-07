@@ -9,6 +9,12 @@ module {
 
 // REQUIRES: statistics
 
-// The aggregated line must stay well-formed for campaign log parsing;
+// The aggregated block must stay well-formed for campaign log parsing;
 // values depend on the seed and input.
-// CHECK: mutation stats: attempts={{[0-9]+}} hits={{[0-9]+}} restores={{[0-9]+}}
+// CHECK: ==={{[-]+}}===
+// CHECK: ... Mutation Statistics ...
+// CHECK: ==={{[-]+}}===
+// CHECK: {{[0-9]+}} attempts - Number of mutation attempts
+// CHECK: {{[0-9]+}} hits - Number of successful mutations
+// CHECK: {{[0-9]+}} restores - Number of mutations restored
+// CHECK: hit-rate: {{[0-9]+\.[0-9]+}}% ({{[0-9]+}}/{{[0-9]+}})

@@ -77,11 +77,20 @@ MutationStats MutationStatsCollector::snapshot() const {
 }
 
 raw_ostream &operator<<(raw_ostream &os, const MutationStats &stats) {
-  const double hitRate =
-      stats.attempts == 0 ? 0.0 : 100.0 * stats.hits / stats.attempts;
-  os << "mutation stats: attempts=" << stats.attempts << " hits=" << stats.hits
-     << " restores=" << stats.restores
-     << llvm::format(" hit-rate=%.2f%%", hitRate) << "\n";
+  os << "===" << std::string(73, '-') << "===\n"
+     << "                       ... Mutation Statistics ...\n"
+     << "===" << std::string(73, '-') << "===\n\n"
+     << llvm::format("%5llu attempts  - Number of mutation attempts\n",
+                     (unsigned long long)stats.attempts)
+     << llvm::format("%5llu hits      - Number of successful mutations\n",
+                     (unsigned long long)stats.hits)
+     << llvm::format("%5llu restores  - Number of mutations restored\n",
+                     (unsigned long long)stats.restores)
+     << "\n  hit-rate: "
+     << llvm::format("%.2f%%", stats.attempts == 0
+                                   ? 0.0
+                                   : 100.0 * stats.hits / stats.attempts)
+     << " (" << stats.hits << "/" << stats.attempts << ")\n";
   return os;
 }
 
