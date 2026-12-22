@@ -69,6 +69,7 @@ int main(int argc, char **argv) {
   mlir::registerAllPasses();
   mlir::mutator::registerMutatorBitflipPass();
   mlir::mutator::registerMutatorSameSigSwapPass();
+  mlir::mutator::registerMutatorArithLawWalkPass();
 
   // Driver registry for parsing inputs and -p pipelines.
   mlir::DialectRegistry registry;
