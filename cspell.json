@@ -20,6 +20,7 @@
   "ignorePaths": [
     "build/**",
     "build-release/**",
-    "docs/design/2026-12-06-help-declutter-and-stats-abi-split.md"
+    "docs/design/2026-12-06-help-declutter-and-stats-abi-split.md",
+    "docs/design/**"
   ]
 }

@@ -1,0 +1,68 @@
+# Design concepts
+
+Shared vocabulary for mlir-mutator design documents. Design docs use
+these terms as defined here and link to this file instead of
+redefining them.
+
+## Mutation contract
+
+Every mutation strategy in this repo is held to three properties:
+
+- **Determinism** — the same input module and the same RNG seed
+  produce the same sequence of edits (the **trace**) and the same
+  output module.
+- **Legality** — every output parses again under the same dialect
+  registry and passes op and module verification.
+- **Soundness** — every edit preserves the semantics of the input, as
+  defined by the ops it touches. How soundness is checked is
+  strategy-specific; the usual form is a reference evaluator run
+  offline over test-built IR.
+
+## Strategy mechanics
+
+- **Strategy pass** — a pass over seed IR that mutates the module.
+  Strategies plug in as passes; each is registered as a normal MLIR
+  pass and driven through `mutator-opt` or the mutation adapter.
+- **Candidate pool** — the set of edits a strategy could apply to the
+  current module at one point, each identified by a site (where) and
+  an edit (what). Pool order is part of a strategy's determinism
+  contract.
+- **Attempt / hit / restore** — the statistics triple every strategy
+  reports: `num-attempts` (edits tried), `num-hits` (edits committed),
+  `num-restores` (edits reverted by the guard). Expected invariant:
+  `attempts >= hits` and, for a sound strategy, `restores == 0`.
+- **Restore guard** — after applying an edit, verify the invariants of
+  the edited op; on failure, revert the edit. The guard protects
+  against UB from structurally invalid edits; a sound strategy drives
+  restores to zero, and the statistic stays as the tripwire.
+- **Seeded RNG** — `std::mt19937` seeded from the strategy's
+  `rng-seed` option. All stochastic choices of one run draw from this
+  single generator, which is what makes the trace reproducible.
+
+## Law-walk vocabulary
+
+The **law walk** is a mutation method for integer arithmetic: it
+applies **laws** — semantics-preserving rewrite rules — one at a time
+under seed control.
+
+- **Law** — a rewrite rule `matcher → rewriter` over the ops of one
+  dialect that preserves the dialect's arithmetic semantics. For
+  integer ops, semantics is two's complement arithmetic modulo 2^n
+  (wraparound). Laws are sound under wraparound; ops carrying
+  defined-overflow flags (`nsw`/`nuw`) have different semantics and
+  are out of scope.
+- **Law application** — one concrete match of a law at one op.
+- **Law walk** — the method's loop: collect the candidate pool of law
+  applications with a deterministic walk, draw one application under
+  the seed, apply it behind the restore guard, and repeat until the
+  step budget is exhausted or the pool is empty.
+- **Step budget** — the `max-steps` bound on committed applications
+  per run. The default is 1: one committed edit per run, matching the
+  other strategies' semantics.
+- **Z/2^n evaluator** — a reference evaluator that computes n-bit
+  integer operations as arithmetic modulo 2^n. It is the soundness
+  oracle of the law walk: for a law application on test-built IR,
+  evaluator-before must equal evaluator-after. `APInt` implements
+  exactly this arithmetic, so C++ tests use it directly.
+- **Shrinking application** — a law application whose result contains
+  fewer ops than the input it replaces; a simplification step.

@@ -5,7 +5,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Strategies/BitflipUtils.h"
+#include "Strategies/Bitflip/BitflipUtils.h"
 #include "Strategies/Passes.h"
 
 #include "mlir/IR/Matchers.h"
