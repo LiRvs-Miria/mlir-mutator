@@ -112,11 +112,12 @@ Statistics and options follow the existing `Passes.td` conventions.
 Per step:
 
 1. **Collect** — deterministic `ModuleOp::walk` gathering the in-scope
-   ops in walk order. Collected freshly each step (§3): a rewrite
-   erases the op it replaces, so stale entries would dangle.
+   ops that admit at least one law, together with their admitted law
+   sets. Collected freshly each step (§3): a rewrite erases the op it
+   replaces, so stale entries would dangle.
 2. **Draw** — two-stage sampling over the dependent pair space
-   `(op, law)`: one op drawn uniformly, then one law drawn uniformly
-   from the laws that op admits.
+   `(op, law)`: one op drawn uniformly from the pool, then one law
+   drawn uniformly from the laws that op admits.
 3. **Rewrite** — the drawn pattern's `matchAndRewrite` applies against
    a `PatternRewriter`, re-checking its predicate so IR is modified if
    and only if it returns success. Laws are legal by construction;
