@@ -1,4 +1,5 @@
-//===- MutationRegistryTest.cpp - Mutation pool unit tests --------*- C++ -*-===//
+//===- MutationRegistryTest.cpp - Mutation registry unit tests --------*- C++
+//-*-===//
 //
 // Part of the mlir-mutator project under the Apache License v2.0 with LLVM
 // Exceptions. See the LICENSE file for details.

@@ -1,4 +1,5 @@
-//===- MutationRegistry.cpp - Process-wide mutation registry -----------*- C++ -*-===//
+//===- MutationRegistry.cpp - Process-wide mutation registry -----------*- C++
+//-*-===//
 //
 // Part of the mlir-mutator project under the Apache License v2.0 with LLVM
 // Exceptions. See the LICENSE file for details.
