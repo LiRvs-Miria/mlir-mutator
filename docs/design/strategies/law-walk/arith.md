@@ -77,9 +77,9 @@ shrinking application (`../../concepts.md`).
 | add-mul-neg-r | `addi(x, muli(c=-1, y))` | `subi(x, y)` | `AddIMulNegativeOneRhs` | yes |
 | add-mul-neg-l | `addi(muli(c=-1, y), x)` | `subi(x, y)` | `AddIMulNegativeOneLhs` | yes |
 | mul-const-merge | `muli(muli(x, c1), c2)` | `muli(x, c1*c2)` (APInt wraparound) | `MulIMulIConstant` | yes |
-| trunc-trunc | `trunci(trunci(x))` | inner `trunci` result | pure algebra | yes |
-| ext-ext | `extsi(extsi(x))` | inner `extsi` result | pure algebra | yes |
-| trunc-of-ext | `trunci(extsi(x))`, `bits(dst) <= bits(src)` | `trunci(x)`; if widths equal, `x` | pure algebra | yes |
+| trunc-trunc | `trunci(trunci(x))` | `trunci(x)` down to the final width | `TruncIOp::fold` | yes |
+| ext-ext | `extsi(extsi(x))` | `extsi(x)` up to the final width | pure algebra | yes |
+| trunc-of-ext | `trunci(extsi(x))`, `bits(dst) <= bits(src)` | `trunci(x)`; if widths equal, `x` | `TruncIOp::fold` / `TruncIExtSIToExtSI` dual | yes |
 
 Implementation form: one file, `lib/Strategies/LawWalk/ArithLawWalk.cpp`;
 each law is a conventional `RewritePattern` (`matchAndRewrite`), with a

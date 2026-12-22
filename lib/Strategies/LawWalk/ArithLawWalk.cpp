@@ -58,7 +58,6 @@ struct SubSelfLaw final : OpRewritePattern<arith::SubIOp> {
                                 PatternRewriter &rewriter) const final {
     if (!matches(op))
       return failure();
-    rewriter.setInsertionPoint(op);
     rewriter.replaceOpWithNewOp<arith::ConstantOp>(
         op, op.getType(), rewriter.getZeroAttr(op.getType()));
     return success();
@@ -105,7 +104,6 @@ struct MulZeroLaw final : OpRewritePattern<arith::MulIOp> {
                                 PatternRewriter &rewriter) const final {
     if (!matches(op))
       return failure();
-    rewriter.setInsertionPoint(op);
     rewriter.replaceOpWithNewOp<arith::ConstantOp>(
         op, op.getType(), rewriter.getZeroAttr(op.getType()));
     return success();
@@ -207,7 +205,6 @@ struct AddMulNegRLaw final : OpRewritePattern<arith::AddIOp> {
     if (!matches(op))
       return failure();
     auto mul = op.getRhs().getDefiningOp<arith::MulIOp>();
-    rewriter.setInsertionPoint(op);
     rewriter.replaceOpWithNewOp<arith::SubIOp>(op, op.getType(), op.getLhs(),
                                                mul.getRhs());
     return success();
@@ -229,7 +226,6 @@ struct AddMulNegLLaw final : OpRewritePattern<arith::AddIOp> {
     if (!matches(op))
       return failure();
     auto mul = op.getLhs().getDefiningOp<arith::MulIOp>();
-    rewriter.setInsertionPoint(op);
     rewriter.replaceOpWithNewOp<arith::SubIOp>(op, op.getType(), op.getRhs(),
                                                mul.getRhs());
     return success();
@@ -255,12 +251,107 @@ struct MulConstMergeLaw final : OpRewritePattern<arith::MulIOp> {
         !matchPattern(inner.getRhs(), m_ConstantInt(&c1)) ||
         !matchPattern(op.getRhs(), m_ConstantInt(&c2)))
       return failure();
-    rewriter.setInsertionPoint(op);
     auto merged = rewriter.create<arith::ConstantOp>(
         op.getLoc(), op.getType(),
         rewriter.getIntegerAttr(op.getType(), c1 * c2));
     rewriter.replaceOpWithNewOp<arith::MulIOp>(op, op.getType(), inner.getLhs(),
                                                merged);
+    return success();
+  }
+};
+
+// addi(a, b) -> addi(b, a)
+struct AddCommLaw final : OpRewritePattern<arith::AddIOp> {
+  using OpRewritePattern::OpRewritePattern;
+  static bool matches(arith::AddIOp op) { return inScope(op); }
+  LogicalResult matchAndRewrite(arith::AddIOp op,
+                                PatternRewriter &rewriter) const final {
+    if (!matches(op))
+      return failure();
+    rewriter.replaceOpWithNewOp<arith::AddIOp>(op, op.getType(), op.getRhs(),
+                                               op.getLhs());
+    return success();
+  }
+};
+
+// muli(a, b) -> muli(b, a)
+struct MulCommLaw final : OpRewritePattern<arith::MulIOp> {
+  using OpRewritePattern::OpRewritePattern;
+  static bool matches(arith::MulIOp op) { return inScope(op); }
+  LogicalResult matchAndRewrite(arith::MulIOp op,
+                                PatternRewriter &rewriter) const final {
+    if (!matches(op))
+      return failure();
+    rewriter.replaceOpWithNewOp<arith::MulIOp>(op, op.getType(), op.getRhs(),
+                                               op.getLhs());
+    return success();
+  }
+};
+
+// Casts carry no overflow flags; gate on scalar integer results.
+template <typename Op> bool inScopeCast(Op castOp) {
+  return isa<IntegerType>(castOp.getType());
+}
+
+// trunci(trunci(x)) -> trunci(x)
+struct TruncTruncLaw final : OpRewritePattern<arith::TruncIOp> {
+  using OpRewritePattern::OpRewritePattern;
+  static bool matches(arith::TruncIOp op) {
+    return inScopeCast(op) &&
+           op.getIn().getDefiningOp<arith::TruncIOp>() != nullptr;
+  }
+  LogicalResult matchAndRewrite(arith::TruncIOp op,
+                                PatternRewriter &rewriter) const final {
+    if (!matches(op))
+      return failure();
+    auto inner = op.getIn().getDefiningOp<arith::TruncIOp>();
+    rewriter.replaceOpWithNewOp<arith::TruncIOp>(op, op.getType(),
+                                                 inner.getIn());
+    return success();
+  }
+};
+
+// extsi(extsi(x)) -> extsi(x)
+struct ExtExtLaw final : OpRewritePattern<arith::ExtSIOp> {
+  using OpRewritePattern::OpRewritePattern;
+  static bool matches(arith::ExtSIOp op) {
+    return inScopeCast(op) &&
+           op.getIn().getDefiningOp<arith::ExtSIOp>() != nullptr;
+  }
+  LogicalResult matchAndRewrite(arith::ExtSIOp op,
+                                PatternRewriter &rewriter) const final {
+    if (!matches(op))
+      return failure();
+    auto inner = op.getIn().getDefiningOp<arith::ExtSIOp>();
+    rewriter.replaceOpWithNewOp<arith::ExtSIOp>(op, op.getType(),
+                                                inner.getIn());
+    return success();
+  }
+};
+
+// trunci(extsi(x)) -> trunci(x) when bits(dst) <= bits(src); equal
+// widths rewrite to x directly.
+struct TruncOfExtLaw final : OpRewritePattern<arith::TruncIOp> {
+  using OpRewritePattern::OpRewritePattern;
+  static bool matches(arith::TruncIOp op) {
+    auto ext = op.getIn().getDefiningOp<arith::ExtSIOp>();
+    if (!ext || !inScopeCast(op))
+      return false;
+    unsigned srcBits = cast<IntegerType>(ext.getIn().getType()).getWidth();
+    unsigned dstBits = cast<IntegerType>(op.getType()).getWidth();
+    return dstBits <= srcBits;
+  }
+  LogicalResult matchAndRewrite(arith::TruncIOp op,
+                                PatternRewriter &rewriter) const final {
+    if (!matches(op))
+      return failure();
+    auto ext = op.getIn().getDefiningOp<arith::ExtSIOp>();
+    Value from = ext.getIn();
+    if (op.getType() == from.getType()) {
+      rewriter.replaceOp(op, from);
+      return success();
+    }
+    rewriter.replaceOpWithNewOp<arith::TruncIOp>(op, op.getType(), from);
     return success();
   }
 };
@@ -291,6 +382,8 @@ buildLawRegistry(MLIRContext *ctx) {
   };
   addLaw(RewritePattern::create<AddZeroLaw>(ctx),
          lawMatches<AddZeroLaw, arith::AddIOp>);
+  addLaw(RewritePattern::create<AddCommLaw>(ctx),
+         lawMatches<AddCommLaw, arith::AddIOp>);
   addLaw(RewritePattern::create<SubSelfLaw>(ctx),
          lawMatches<SubSelfLaw, arith::SubIOp>);
   addLaw(RewritePattern::create<SubZeroLaw>(ctx),
@@ -299,6 +392,8 @@ buildLawRegistry(MLIRContext *ctx) {
          lawMatches<MulOneLaw, arith::MulIOp>);
   addLaw(RewritePattern::create<MulZeroLaw>(ctx),
          lawMatches<MulZeroLaw, arith::MulIOp>);
+  addLaw(RewritePattern::create<MulCommLaw>(ctx),
+         lawMatches<MulCommLaw, arith::MulIOp>);
   addLaw(RewritePattern::create<AddSubCancelLLaw>(ctx),
          lawMatches<AddSubCancelLLaw, arith::AddIOp>);
   addLaw(RewritePattern::create<AddSubCancelRLaw>(ctx),
@@ -315,6 +410,12 @@ buildLawRegistry(MLIRContext *ctx) {
          lawMatches<AddMulNegLLaw, arith::AddIOp>);
   addLaw(RewritePattern::create<MulConstMergeLaw>(ctx),
          lawMatches<MulConstMergeLaw, arith::MulIOp>);
+  addLaw(RewritePattern::create<TruncTruncLaw>(ctx),
+         lawMatches<TruncTruncLaw, arith::TruncIOp>);
+  addLaw(RewritePattern::create<ExtExtLaw>(ctx),
+         lawMatches<ExtExtLaw, arith::ExtSIOp>);
+  addLaw(RewritePattern::create<TruncOfExtLaw>(ctx),
+         lawMatches<TruncOfExtLaw, arith::TruncIOp>);
   return registry;
 }
 
@@ -359,6 +460,7 @@ void MutatorArithLawWalkPass::runOnOperation() {
     RewritePattern *pattern = candidate.patterns[lawDraw(rng)];
 
     PatternRewriter rewriter(candidate.op->getContext());
+    rewriter.setInsertionPoint(candidate.op);
     ++numAttempts;
     if (succeeded(pattern->matchAndRewrite(candidate.op, rewriter)))
       ++numHits;
