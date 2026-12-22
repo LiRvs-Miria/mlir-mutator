@@ -120,7 +120,7 @@ run as part of `check-mlir-mutator` and can also be run separately via
 
 The mutator keeps one process-wide MLIR context: built on first use,
 lives until process exit, never destructed. The ownership contract lives
-in `include/Mutator/MutationPool.h`.
+in `include/Mutator/MutationRegistry.h`.
 
 Mutation is single-threaded per process and is not safe for concurrent
 use within one process. Parallel campaigns scale through libFuzzer's

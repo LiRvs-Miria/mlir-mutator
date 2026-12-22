@@ -1,4 +1,4 @@
-//===- MutationPool.h - Process-wide mutation pool -------------*- C++ -*-===//
+//===- MutationRegistry.h - Process-wide mutation registry -------------*- C++ -*-===//
 //
 // Part of the mlir-mutator project under the Apache License v2.0 with LLVM
 // Exceptions. See the LICENSE file for details.
@@ -38,7 +38,7 @@ namespace mlir::mutator {
 
 MLIRContext &mutationContext();
 
-const std::vector<std::string> &mutationPool();
+const std::vector<std::string> &mutationRegistry();
 
 /// Aggregated mutation strategy counters over every mutate() call made by
 /// this process. Zero unless the build compiles LLVM statistics in.

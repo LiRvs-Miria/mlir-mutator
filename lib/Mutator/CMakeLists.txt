@@ -1,4 +1,4 @@
-add_library(MutatorCore STATIC Mutate.cpp MutationPool.cpp)
+add_library(MutatorCore STATIC Mutate.cpp MutationRegistry.cpp)
 target_link_libraries(MutatorCore PUBLIC
   MLIRIR
   MLIRParser

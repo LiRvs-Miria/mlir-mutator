@@ -1,4 +1,4 @@
-// RUN: mutator-opt --print-mutation-pool 2>&1 | FileCheck %s
+// RUN: mutator-opt --print-mutation-registry 2>&1 | FileCheck %s
 
 // CHECK: arith.addi
 // CHECK: arith.andi

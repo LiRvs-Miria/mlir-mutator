@@ -1,11 +1,11 @@
-//===- MutationPool.cpp - Process-wide mutation pool -----------*- C++ -*-===//
+//===- MutationRegistry.cpp - Process-wide mutation registry -----------*- C++ -*-===//
 //
 // Part of the mlir-mutator project under the Apache License v2.0 with LLVM
 // Exceptions. See the LICENSE file for details.
 //
 //===----------------------------------------------------------------------===//
 
-#include "Mutator/MutationPool.h"
+#include "Mutator/MutationRegistry.h"
 #include "Dialect/Seed/SeedDialect.h"
 
 #include "mlir/IR/DialectRegistry.h"
@@ -41,7 +41,7 @@ MLIRContext &mutationContext() {
   return *context;
 }
 
-const std::vector<std::string> &mutationPool() {
+const std::vector<std::string> &mutationRegistry() {
   // Process-wide static data: built once on first use, never modified.
   // Sorted because the registry iteration order varies between processes.
   static const std::vector<std::string> pool = [] {

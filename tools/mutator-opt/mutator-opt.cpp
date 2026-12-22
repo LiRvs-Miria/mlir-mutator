@@ -9,7 +9,7 @@
 #include "Dialect/Seed/SeedDialect.h"
 #include "Mutator/DriverAdapter/DriverAdapterStats.h"
 #include "Mutator/Mutate.h"
-#include "Mutator/MutationPool.h"
+#include "Mutator/MutationRegistry.h"
 #include "Strategies/Passes.h"
 
 #include "mlir/IR/BuiltinOps.h"
@@ -32,9 +32,9 @@ static llvm::cl::opt<bool>
                llvm::cl::desc("Run the mutation adapter over the input files"),
                llvm::cl::init(false), llvm::cl::cat(MutatorOptions));
 
-static llvm::cl::opt<bool> PrintMutationPool(
-    "print-mutation-pool",
-    llvm::cl::desc("Print the mutation pool, one operation name per line"),
+static llvm::cl::opt<bool> PrintMutationRegistry(
+    "print-mutation-registry",
+    llvm::cl::desc("Print the mutation registry, one operation name per line"),
     llvm::cl::init(false), llvm::cl::cat(MutatorOptions));
 
 static llvm::cl::opt<unsigned> MutationRngSeed(
@@ -85,8 +85,8 @@ int main(int argc, char **argv) {
   auto [inputFilename, outputFilename] =
       mlir::parseCLIOptions(argc, argv, helpHeader);
 
-  if (PrintMutationPool) {
-    for (const std::string &name : mlir::mutator::mutationPool())
+  if (PrintMutationRegistry) {
+    for (const std::string &name : mlir::mutator::mutationRegistry())
       llvm::outs() << name << "\n";
     return 0;
   }

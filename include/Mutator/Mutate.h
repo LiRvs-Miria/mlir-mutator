@@ -17,7 +17,7 @@ namespace mlir::mutator {
 
 /// Mutates one fuzzing input and returns the result as plain MLIR text.
 /// Not safe for concurrent use; see the ownership contract in
-/// Mutator/MutationPool.h. Returns failure when the input does not parse.
+/// Mutator/MutationRegistry.h. Returns failure when the input does not parse.
 llvm::FailureOr<std::string> mutate(llvm::StringRef input,
                                     unsigned mutationRngSeed);
 

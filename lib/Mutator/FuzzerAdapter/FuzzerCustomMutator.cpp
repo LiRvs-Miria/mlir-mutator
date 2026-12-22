@@ -6,7 +6,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mutator/Mutate.h"
-#include "Mutator/MutationPool.h"
+#include "Mutator/MutationRegistry.h"
 
 #include "llvm/ADT/Statistic.h"
 #include "llvm/ADT/StringRef.h"

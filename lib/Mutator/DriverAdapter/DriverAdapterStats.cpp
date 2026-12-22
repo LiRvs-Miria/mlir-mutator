@@ -7,7 +7,7 @@
 
 #include "Mutator/DriverAdapter/DriverAdapterStats.h"
 
-#include "Mutator/MutationPool.h"
+#include "Mutator/MutationRegistry.h"
 
 #include "llvm/ADT/Statistic.h"
 

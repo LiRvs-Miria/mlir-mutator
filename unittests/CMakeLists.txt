@@ -1,4 +1,4 @@
-add_executable(MutatorTests BitflipTest.cpp MutationPoolTest.cpp)
+add_executable(MutatorTests BitflipTest.cpp MutationRegistryTest.cpp)
 target_link_libraries(MutatorTests PRIVATE
   MutatorCore
   MLIRLLVMDialect

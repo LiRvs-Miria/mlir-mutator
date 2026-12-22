@@ -7,7 +7,7 @@
 
 #include "Strategies/Bitflip/BitflipUtils.h"
 
-#include "Mutator/MutationPool.h"
+#include "Mutator/MutationRegistry.h"
 
 #include "gtest/gtest.h"
 

@@ -25,8 +25,14 @@ Every mutation strategy in this repo is held to three properties:
   pass and driven through `mutator-opt` or the mutation adapter.
 - **Candidate pool** — the set of edits a strategy could apply to the
   current module at one point, each identified by a site (where) and
-  an edit (what). Pool order is part of a strategy's determinism
-  contract.
+  an edit (what). Collected per run from the input module; pool order
+  is part of a strategy's determinism contract.
+- **Mutation registry** — the process-wide, static registry of
+  registered `ZeroRegion` op names built once by `mutationRegistry()`
+  (`lib/Mutator/MutationRegistry.cpp`). It maps what the infrastructure
+  could mutate or synthesize, for the adapter and synthesis-style
+  strategies; rewriting strategies do not consume it. Distinct from the
+  candidate pool above.
 - **Attempt / hit / restore** — the statistics triple every strategy
   reports: `num-attempts` (edits tried), `num-hits` (edits committed),
   `num-restores` (edits reverted by the guard). Expected invariant:

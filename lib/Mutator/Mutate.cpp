@@ -7,7 +7,7 @@
 
 #include "Mutator/Mutate.h"
 #include "Dialect/Seed/SeedOps.h"
-#include "Mutator/MutationPool.h"
+#include "Mutator/MutationRegistry.h"
 #include "Strategies/Pipelines.h"
 
 #include "mlir/IR/Block.h"
