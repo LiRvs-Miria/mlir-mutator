@@ -39,8 +39,8 @@ public:
 
 } // namespace
 
-llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
-                                                   unsigned mutationRngSeed) {
+llvm::FailureOr<std::string>
+mlir::mutator::mutate(llvm::StringRef input, const MutateOptions &options) {
   MLIRContext &context = mutator::mutationContext();
 
   // Gate parsing on verification so in-tree and hook paths agree: every module
@@ -66,8 +66,10 @@ llvm::FailureOr<std::string> mlir::mutator::mutate(llvm::StringRef input,
   mlir::PassManager pm(&context, "builtin.module");
   pm.addInstrumentation(std::make_unique<MutationStatsInstrumentation>());
   mlir::mutator::MutationPipelineOptions pipelineOptions;
-  pipelineOptions.bitflip.rngSeed = mutationRngSeed;
-  pipelineOptions.sameSigSwap.rngSeed = mutationRngSeed;
+  pipelineOptions.bitflip.rngSeed = options.rngSeed;
+  pipelineOptions.sameSigSwap.rngSeed = options.rngSeed;
+  pipelineOptions.arithLawWalk.rngSeed = options.rngSeed;
+  pipelineOptions.arithLawWalk.maxSteps = options.lawWalkMaxSteps;
   mlir::mutator::buildMutationPipeline(pm, pipelineOptions);
   if (failed(pm.run(&body.front())))
     return mlir::failure();
