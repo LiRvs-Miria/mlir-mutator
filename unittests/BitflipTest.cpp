@@ -194,14 +194,14 @@ TEST(BitflipPassStats, EmptyDenseNoHit) {
 
 TEST(BitflipPassStats, MaxStepsCommitsTwoFlips) {
   MLIRContext &context = mlir::mutator::mutationContext();
-  auto module = mlir::parseSourceString<ModuleOp>(
-      "module { func.func @f() -> i32 {\n"
-      "  %a = arith.constant 3 : i32\n"
-      "  %b = arith.constant 5 : i32\n"
-      "  %0 = arith.addi %a, %b : i32\n"
-      "  return %0 : i32\n"
-      "} }",
-      &context);
+  auto module =
+      mlir::parseSourceString<ModuleOp>("module { func.func @f() -> i32 {\n"
+                                        "  %a = arith.constant 3 : i32\n"
+                                        "  %b = arith.constant 5 : i32\n"
+                                        "  %0 = arith.addi %a, %b : i32\n"
+                                        "  return %0 : i32\n"
+                                        "} }",
+                                        &context);
   ASSERT_TRUE(module);
   mlir::mutator::MutatorBitflipPassOptions options;
   options.maxSteps = 2;
@@ -217,12 +217,12 @@ TEST(BitflipPassStats, MaxStepsCommitsTwoFlips) {
 
 TEST(BitflipPassStats, PoolExhaustionCapsHits) {
   MLIRContext &context = mlir::mutator::mutationContext();
-  auto module = mlir::parseSourceString<ModuleOp>(
-      "module { func.func @f() -> i32 {\n"
-      "  %c = arith.constant 1 : i32\n"
-      "  return %c : i32\n"
-      "} }",
-      &context);
+  auto module =
+      mlir::parseSourceString<ModuleOp>("module { func.func @f() -> i32 {\n"
+                                        "  %c = arith.constant 1 : i32\n"
+                                        "  return %c : i32\n"
+                                        "} }",
+                                        &context);
   ASSERT_TRUE(module);
   mlir::mutator::MutatorBitflipPassOptions options;
   options.maxSteps = 3;
