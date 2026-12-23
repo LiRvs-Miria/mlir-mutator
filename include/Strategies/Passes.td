@@ -20,6 +20,8 @@ def MutatorBitflipPass : Pass<"mutator-bitflip", "ModuleOp"> {
                  "Number of mutations reverted">];
   let options = [Option<"rngSeed", "rng-seed", "unsigned", /*default*/ "0",
                         "Seed for the mutation RNG">,
+                  Option<"maxSteps", "max-steps", "unsigned",
+                         /*default*/ "1", "Maximum bit flips per run">,
   ];
 }
 

@@ -67,9 +67,10 @@ mlir::mutator::mutate(llvm::StringRef input, const MutateOptions &options) {
   pm.addInstrumentation(std::make_unique<MutationStatsInstrumentation>());
   mlir::mutator::MutationPipelineOptions pipelineOptions;
   pipelineOptions.bitflip.rngSeed = options.rngSeed;
+  pipelineOptions.bitflip.maxSteps = options.maxSteps;
   pipelineOptions.sameSigSwap.rngSeed = options.rngSeed;
   pipelineOptions.arithLawWalk.rngSeed = options.rngSeed;
-  pipelineOptions.arithLawWalk.maxSteps = options.lawWalkMaxSteps;
+  pipelineOptions.arithLawWalk.maxSteps = options.maxSteps;
   mlir::mutator::buildMutationPipeline(pm, pipelineOptions);
   if (failed(pm.run(&body.front())))
     return mlir::failure();

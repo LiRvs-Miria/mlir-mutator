@@ -23,6 +23,18 @@ namespace mlir::mutator {
 // Element-wise flips materialize one attribute per element.
 static constexpr int64_t kMaxElementwiseDenseElements = 4096;
 
+bool isFlipableAttribute(Attribute attr) {
+  if (isa<IntegerAttr, FloatAttr>(attr))
+    return true;
+  if (auto denseAttr = dyn_cast<DenseTypedElementsAttr>(attr)) {
+    int64_t numElements = denseAttr.size();
+    if (numElements == 0)
+      return false;
+    return denseAttr.isSplat() || numElements <= kMaxElementwiseDenseElements;
+  }
+  return false;
+}
+
 Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
   return TypeSwitch<Attribute, Attribute>(attr)
       // Keep BoolAttr first: i1 integer attributes satisfy both isa<BoolAttr>

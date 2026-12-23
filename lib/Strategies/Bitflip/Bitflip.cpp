@@ -9,14 +9,11 @@
 #include "Strategies/Passes.h"
 
 #include "mlir/IR/Matchers.h"
+#include "mlir/IR/PatternMatch.h"
 
-#include "llvm/ADT/APFloat.h"
-#include "llvm/ADT/APInt.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
-#include "llvm/ADT/TypeSwitch.h"
 
-#include <algorithm>
 #include <random>
 #include <utility>
 
@@ -25,7 +22,61 @@ namespace mlir::mutator {
 #define GEN_PASS_DEF_MUTATORBITFLIPPASS
 #include "Strategies/Passes.h.inc"
 
-// Legal per-attribute-type fuzzing.
+namespace {
+
+// The flip edit is seeded, so the pattern carries the RNG; draws happen at
+// rewrite time, never during collection.
+class FlipConstantValuePattern
+    : public OpTraitRewritePattern<OpTrait::ConstantLike> {
+public:
+  FlipConstantValuePattern(MLIRContext *context, std::mt19937 &rng)
+      : OpTraitRewritePattern(context), rng(rng) {}
+
+  static bool matches(Operation *op) {
+    Attribute value;
+    if (!matchPattern(op, m_Constant(&value)))
+      return false;
+    if (!isFlipableAttribute(value))
+      return false;
+    // Constants may store their value under no attribute (e.g. in
+    // properties); only ops with a same-valued attribute are drawable.
+    return llvm::any_of(op->getAttrs(), [&](NamedAttribute attr) {
+      return attr.getValue() == value;
+    });
+  }
+
+  LogicalResult matchAndRewrite(Operation *op,
+                                PatternRewriter &rewriter) const override {
+    Attribute value;
+    matchPattern(op, m_Constant(&value));
+    SmallVector<NamedAttribute> matches = llvm::to_vector(
+        llvm::make_filter_range(op->getAttrs(), [&](NamedAttribute attr) {
+          return attr.getValue() == value;
+        }));
+    unsigned idx =
+        std::uniform_int_distribution<unsigned>(0, matches.size() - 1)(rng);
+    NamedAttribute namedAttr = matches[idx];
+    Attribute flipped = flipAttribute(namedAttr.getValue(), rng);
+    if (!flipped)
+      return failure();
+    // PatternRewriter does not verify rewrites itself.
+    Attribute original = namedAttr.getValue();
+    bool legal = false;
+    rewriter.modifyOpInPlace(op, [&] {
+      op->setAttr(namedAttr.getName(), flipped);
+      legal = succeeded(op->getName().verifyInvariants(op));
+      if (!legal)
+        op->setAttr(namedAttr.getName(), original);
+    });
+    return success(legal);
+  }
+
+private:
+  std::mt19937 &rng;
+};
+
+} // namespace
+
 struct MutatorBitflipPass : impl::MutatorBitflipPassBase<MutatorBitflipPass> {
   using impl::MutatorBitflipPassBase<
       MutatorBitflipPass>::MutatorBitflipPassBase;
@@ -35,58 +86,30 @@ struct MutatorBitflipPass : impl::MutatorBitflipPassBase<MutatorBitflipPass> {
 
 void MutatorBitflipPass::runOnOperation() {
   std::mt19937 rng(rngSeed);
-
   ModuleOp root = getOperation();
+  FlipConstantValuePattern pattern(root->getContext(), rng);
+  PatternRewriter rewriter(root->getContext());
 
-  llvm::SmallVector<std::pair<Operation *, NamedAttribute>> pool;
+  // Deterministic pool collection.
+  SmallVector<Operation *, 8> pool;
   root->walk([&](Operation *op) {
-    // Flip constants only. Constant values are plain attributes; other
-    // attributes (e.g. enums) are special subclasses and flipping them
-    // crashes the op verifier (UB).
-    if (!op->hasTrait<OpTrait::ConstantLike>())
-      return WalkResult::advance();
-    Attribute value;
-    if (!matchPattern(op, m_Constant(&value)))
-      return WalkResult::advance();
-    if (!isa<IntegerAttr, FloatAttr, DenseTypedElementsAttr>(value))
-      return WalkResult::advance();
-    llvm::SmallVector<NamedAttribute> matches = llvm::to_vector(
-        llvm::make_filter_range(op->getAttrs(), [&](NamedAttribute attr) {
-          return attr.getValue() == value;
-        }));
-    // Some constants store no value attribute (e.g. their value lives in
-    // properties); skip them.
-    if (matches.empty())
-      return WalkResult::advance();
-    // Common case: the constant's value attribute. No draw keeps the RNG
-    // consumption order stable for single-attribute constants.
-    if (matches.size() == 1) {
-      pool.push_back({op, matches.front()});
-      return WalkResult::advance();
-    }
-    // Multiple same-valued attributes: sample uniformly.
-    unsigned idx =
-        std::uniform_int_distribution<unsigned>(0, matches.size() - 1)(rng);
-    pool.push_back({op, matches[idx]});
+    if (FlipConstantValuePattern::matches(op))
+      pool.push_back(op);
     return WalkResult::advance();
   });
 
-  // Shuffle once to draw candidates in uniform random order.
-  std::shuffle(pool.begin(), pool.end(), rng);
-  while (!pool.empty()) {
-    auto [op, namedAttr] = pool.pop_back_val();
+  // Restored attempts do not consume budget.
+  while (numHits < maxSteps && !pool.empty()) {
+    unsigned idx =
+        std::uniform_int_distribution<unsigned>(0, pool.size() - 1)(rng);
+    Operation *op = pool[idx];
+    pool[idx] = pool.back();
+    pool.pop_back();
     ++numAttempts;
-    Attribute flipped = flipAttribute(namedAttr.getValue(), rng);
-    if (!flipped)
-      continue;
-    op->setAttr(namedAttr.getName(), flipped);
-    if (succeeded(op->getName().verifyInvariants(op))) {
+    if (succeeded(pattern.matchAndRewrite(op, rewriter)))
       ++numHits;
-      return;
-    }
-    // Illegal mutation, restore the original attribute.
-    ++numRestores;
-    op->setAttr(namedAttr.getName(), namedAttr.getValue());
+    else
+      ++numRestores;
   }
 }
 
