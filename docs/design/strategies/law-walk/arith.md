@@ -15,11 +15,11 @@ on its own.
 ## 1. What the pass does
 
 The pass runs a law walk over the input module: it collects the
-candidate pool of law applications with one deterministic `walk`,
-draws one application under the seed, applies it behind the restore
-guard, and repeats until the step budget is exhausted or the pool is
-empty. With the default `max-steps=1`, one run commits at most one
-edit — the same shape as the other strategies.
+in-scope ops with one deterministic `walk`, draws an op and then a law
+under the seed, applies the application behind the restore guard, and
+repeats until the step budget is exhausted or no op is in scope. With
+the default `max-steps=1`, one run commits at most one edit — the same
+shape as the other strategies.
 
 ## 2. Contract
 
@@ -34,10 +34,10 @@ preservation with the Z/2^n evaluator.
 |---|---|---|
 | Term representation | the real op tree itself | no intermediate typed IR; width rules come from op semantics |
 | Operand equality | MLIR `Value` equality | real SSA allows multi-use; cancel-type laws match the same `Value` directly |
-| Candidate collection | `ModuleOp::walk`, pre-order | walk order fixes pool order — the determinism premise; the pool is re-collected each step because `replaceOp` erases ops |
-| Selection | uniform draw over pool indices from the seeded RNG | mirrors the other strategies |
-| Guard | `verifyInvariants`, restore on failure | restores should stay 0 for sound laws; the statistic remains as tripwire |
-| Rewriting | replacement is an existing value, or a new op built before the original then `replaceOp` | the MLIR canonicalizer is deliberately not reused (see non-goals) |
+| Candidate collection | `ModuleOp::walk`, pre-order | walk order fixes op order — the determinism premise; ops are re-collected each step because `replaceOp` erases ops |
+| Selection | two-stage draw from the seeded RNG: an op uniformly, then a law uniformly from the laws that op admits | uniform at the op level: ops admitting more laws do not get extra weight |
+| Guard | patterns are legal by construction; `numRestores` stays 0 | the statistic remains as tripwire |
+| Rewriting | per-law `RewritePattern` applied by the seeded driver through a `PatternRewriter` | conventional law units; the MLIR canonicalizer itself is still not reused (see non-goals) |
 
 ## 4. Scope gates
 
@@ -82,9 +82,12 @@ shrinking application (`../../concepts.md`).
 | trunc-of-ext | `trunci(extsi(x))`, `bits(dst) <= bits(src)` | `trunci(x)`; if widths equal, `x` | pure algebra | yes |
 
 Implementation form: one file, `lib/Strategies/LawWalk/ArithLawWalk.cpp`;
-one
-small matcher/rewriter function per law, dispatched by `TypeSwitch`
-over the op. No changes under `include/mlir/`, no new dialect.
+each law is a conventional `RewritePattern` (`matchAndRewrite`), with a
+static predicate serving the seeded sampler — the driver applies them
+one at a time and never invokes the greedy canonicalizer (§8). Laws
+are grouped by their root op kind, so `Laws(op)` is a registry lookup
+plus an instance-level predicate filter. No changes under
+`include/mlir/`, no new dialect.
 
 ## 6. Pass interface
 
@@ -108,13 +111,16 @@ def MutatorArithLawWalkPass : Pass<"mutator-arith-law-walk", "ModuleOp"> {
 Statistics and options follow the existing `Passes.td` conventions.
 Per step:
 
-1. **Collect** — deterministic `ModuleOp::walk`; for each in-scope op
-   try every law matcher in table order; each hit appends `(law, op)`
-   to the pool, in walk order. Collected freshly each step (§3).
-2. **Draw** — one candidate, uniform over pool indices.
-3. **Rewrite** — build the replacement, `replaceOp`, run
-   `verifyInvariants`; on failure remove the replacement and restore
-   the original op (`numRestores++`; expected to stay 0).
+1. **Collect** — deterministic `ModuleOp::walk` gathering the in-scope
+   ops in walk order. Collected freshly each step (§3): a rewrite
+   erases the op it replaces, so stale entries would dangle.
+2. **Draw** — two-stage sampling over the dependent pair space
+   `(op, law)`: one op drawn uniformly, then one law drawn uniformly
+   from the laws that op admits.
+3. **Rewrite** — the drawn pattern's `matchAndRewrite` applies against
+   a `PatternRewriter`, re-checking its predicate so IR is modified if
+   and only if it returns success. Laws are legal by construction;
+   `numRestores` stays 0 and remains the tripwire.
 4. **Count and continue** — `numAttempts++`/`numHits++`; loop until
    `max-steps` applications or an empty pool.
 
