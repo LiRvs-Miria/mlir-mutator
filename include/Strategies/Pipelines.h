@@ -19,6 +19,8 @@ struct MutationPipelineOptions {
   bool enableBitflip = true;
   MutatorSameSigSwapPassOptions sameSigSwap;
   bool enableSameSigSwap = true;
+  MutatorArithLawWalkPassOptions arithLawWalk;
+  bool enableArithLawWalk = false;
 };
 
 void buildMutationPipeline(OpPassManager &pm,

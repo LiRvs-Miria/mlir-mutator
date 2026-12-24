@@ -17,6 +17,8 @@ void buildMutationPipeline(OpPassManager &pm,
     pm.addPass(createMutatorBitflipPass(options.bitflip));
   if (options.enableSameSigSwap)
     pm.addPass(createMutatorSameSigSwapPass(options.sameSigSwap));
+  if (options.enableArithLawWalk)
+    pm.addPass(createMutatorArithLawWalkPass(options.arithLawWalk));
 }
 
 } // namespace mlir::mutator
