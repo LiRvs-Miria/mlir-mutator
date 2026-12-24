@@ -185,8 +185,54 @@ TEST(BitflipPassStats, EmptyDenseNoHit) {
   PassManager pm(&context);
   pm.addPass(std::move(pass));
   ASSERT_TRUE(succeeded(pm.run(*module)));
-  EXPECT_EQ(statValue(raw, "num-attempts"), 1u);
+  // The pool gate includes flip-ability, so the empty dense never becomes
+  // a candidate and no attempt is spent.
+  EXPECT_EQ(statValue(raw, "num-attempts"), 0u);
   EXPECT_EQ(statValue(raw, "num-hits"), 0u);
+  EXPECT_EQ(statValue(raw, "num-restores"), 0u);
+}
+
+TEST(BitflipPassStats, MaxStepsCommitsTwoFlips) {
+  MLIRContext &context = mlir::mutator::mutationContext();
+  auto module =
+      mlir::parseSourceString<ModuleOp>("module { func.func @f() -> i32 {\n"
+                                        "  %a = arith.constant 3 : i32\n"
+                                        "  %b = arith.constant 5 : i32\n"
+                                        "  %0 = arith.addi %a, %b : i32\n"
+                                        "  return %0 : i32\n"
+                                        "} }",
+                                        &context);
+  ASSERT_TRUE(module);
+  mlir::mutator::MutatorBitflipPassOptions options;
+  options.maxSteps = 2;
+  auto pass = mlir::mutator::createMutatorBitflipPass(options);
+  Pass *raw = pass.get();
+  PassManager pm(&context);
+  pm.addPass(std::move(pass));
+  ASSERT_TRUE(succeeded(pm.run(*module)));
+  EXPECT_EQ(statValue(raw, "num-attempts"), 2u);
+  EXPECT_EQ(statValue(raw, "num-hits"), 2u);
+  EXPECT_EQ(statValue(raw, "num-restores"), 0u);
+}
+
+TEST(BitflipPassStats, PoolExhaustionCapsHits) {
+  MLIRContext &context = mlir::mutator::mutationContext();
+  auto module =
+      mlir::parseSourceString<ModuleOp>("module { func.func @f() -> i32 {\n"
+                                        "  %c = arith.constant 1 : i32\n"
+                                        "  return %c : i32\n"
+                                        "} }",
+                                        &context);
+  ASSERT_TRUE(module);
+  mlir::mutator::MutatorBitflipPassOptions options;
+  options.maxSteps = 3;
+  auto pass = mlir::mutator::createMutatorBitflipPass(options);
+  Pass *raw = pass.get();
+  PassManager pm(&context);
+  pm.addPass(std::move(pass));
+  ASSERT_TRUE(succeeded(pm.run(*module)));
+  EXPECT_EQ(statValue(raw, "num-attempts"), 1u);
+  EXPECT_EQ(statValue(raw, "num-hits"), 1u);
   EXPECT_EQ(statValue(raw, "num-restores"), 0u);
 }
 #endif // LLVM_ENABLE_STATS

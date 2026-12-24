@@ -19,8 +19,8 @@ namespace mlir::mutator {
 struct MutateOptions {
   /// RNG seed driving all mutation passes.
   unsigned rngSeed = 0;
-  /// Maximum committed law applications per run.
-  unsigned lawWalkMaxSteps = 1;
+  /// Maximum committed edits per mutation strategy.
+  unsigned maxSteps = 1;
 };
 
 /// Mutates one fuzzing input and returns the result as plain MLIR text.

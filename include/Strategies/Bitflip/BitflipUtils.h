@@ -14,6 +14,9 @@
 
 namespace mlir::mutator {
 
+/// Whether flipAttribute can mutate this attribute; drives the pool gate.
+bool isFlipableAttribute(Attribute attr);
+
 Attribute flipAttribute(Attribute attr, std::mt19937 &rng);
 
 } // namespace mlir::mutator

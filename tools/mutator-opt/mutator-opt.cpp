@@ -42,9 +42,9 @@ static llvm::cl::opt<unsigned> MutationRngSeed(
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
     llvm::cl::init(0), llvm::cl::cat(MutatorOptions));
 
-static llvm::cl::opt<unsigned> MutationLawWalkMaxSteps(
-    "mutation-law-walk-max-steps",
-    llvm::cl::desc("Maximum arith law applications per mutation run"),
+static llvm::cl::opt<unsigned> MutationMaxSteps(
+    "mutation-max-steps",
+    llvm::cl::desc("Maximum committed edits per mutation strategy"),
     llvm::cl::init(1), llvm::cl::cat(MutatorOptions));
 
 // The output must parse under the consumer's registry.
@@ -52,7 +52,7 @@ static int testOneMutate(const uint8_t *Data, size_t Size) {
   llvm::StringRef str(reinterpret_cast<const char *>(Data), Size);
   mlir::mutator::MutateOptions options;
   options.rngSeed = MutationRngSeed;
-  options.lawWalkMaxSteps = MutationLawWalkMaxSteps;
+  options.maxSteps = MutationMaxSteps;
   auto out = mlir::mutator::mutate(str, options);
   if (mlir::failed(out)) {
     llvm::errs() << "mutator-opt: input does not parse as MLIR\n";
