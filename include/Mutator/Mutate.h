@@ -15,11 +15,19 @@
 
 namespace mlir::mutator {
 
+/// Parameters for one mutate() call.
+struct MutateOptions {
+  /// RNG seed driving all mutation passes.
+  unsigned rngSeed = 0;
+  /// Maximum committed law applications per run.
+  unsigned lawWalkMaxSteps = 1;
+};
+
 /// Mutates one fuzzing input and returns the result as plain MLIR text.
 /// Not safe for concurrent use; see the ownership contract in
 /// Mutator/MutationRegistry.h. Returns failure when the input does not parse.
 llvm::FailureOr<std::string> mutate(llvm::StringRef input,
-                                    unsigned mutationRngSeed);
+                                    const MutateOptions &options);
 
 } // namespace mlir::mutator
 

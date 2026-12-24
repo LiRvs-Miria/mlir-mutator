@@ -50,7 +50,9 @@ extern "C" std::size_t LLVMFuzzerCustomMutator(std::uint8_t *Data,
   if (str.starts_with("ML\xefR"))
     return 0;
 
-  auto out = mutator::mutate(str, mutationRngSeed);
+  mutator::MutateOptions options;
+  options.rngSeed = mutationRngSeed;
+  auto out = mutator::mutate(str, options);
   if (failed(out))
     return 0;
   if (MaxSize < out->size())
