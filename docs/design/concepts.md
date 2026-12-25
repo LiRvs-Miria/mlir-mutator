@@ -11,18 +11,39 @@ Every mutation strategy in this repo is held to three properties:
 - **Determinism** — the same input module and the same RNG seed
   produce the same sequence of edits (the **trace**) and the same
   output module.
-- **Legality** — every output parses again under the same dialect
-  registry and passes op and module verification.
+- **Legality** — every output parses again under the target's
+  encoding and passes the target's structural checks. Legality is
+  target-relative: for MLIR-based targets that is op and module
+  verification under the same dialect registry. A consumer's verdict
+  is an oracle outcome, not a legality gate: for the `ebpf` target the
+  kernel verifier is the **oracle**.
 - **Soundness** — every edit preserves the semantics of the input, as
   defined by the ops it touches. How soundness is checked is
   strategy-specific; the usual form is a reference evaluator run
   offline over test-built IR.
 
+## Target vocabulary
+
+- **Target** — a named mutation domain: one input language, its
+  encoding, the dialect registry its IR parses under, and the mutation
+  strategy set. The shared engine core (seed wrapper, seeded RNG,
+  statistics, the mutation contract) is target-agnostic; a target
+  lands as one dialect family, one pipeline builder, and one CLI.
+  Design: `driver/targets.md`.
+- **Fuzz input** — what an adapter carries in and out (text for both
+  current targets: MLIR text, bpf assembly). **Executable image** — the
+  bytes a consumer loads (e.g. `bpf()` or veristat for `ebpf`),
+  produced by the target's codec, never by the adapter.
+- **Oracle** — an external judge of a mutated program that is not part
+  of the mutation contract. The kernel verifier is the `ebpf` oracle;
+  its accept or reject verdict is a campaign outcome, not legality.
+
 ## Strategy mechanics
 
 - **Strategy pass** — a pass over seed IR that mutates the module.
   Strategies plug in as passes; each is registered as a normal MLIR
-  pass and driven through `mutator-opt` or the mutation adapter.
+  pass and driven through the target's CLI tool or the mutation
+  adapter.
 - **Candidate pool** — the set of edits a strategy could apply to the
   current module at one point, each identified by a site (where) and
   an edit (what). Collected per run from the input module; pool order

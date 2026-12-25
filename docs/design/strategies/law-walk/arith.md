@@ -3,7 +3,6 @@
 Design of the `mutator-arith-law-walk` pass: a seeded, sound,
 deterministic law-walk strategy over `arith` integer ops.
 
-Status: proposal (2026-12-22).
 Vocabulary: contract, strategy-mechanics and law-walk terms are defined
 in `../../concepts.md` and used here as defined there.
 Provenance: the method and the 18-law instance below were validated in
