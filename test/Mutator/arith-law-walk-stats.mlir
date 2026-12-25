@@ -1,4 +1,4 @@
-// RUN: mutator-opt -mlir-pass-statistics --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=42 max-steps=3})' %s 2>&1 | FileCheck %s
+// RUN: mutator-mlir -mlir-pass-statistics --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=42 max-steps=3})' %s 2>&1 | FileCheck %s
 // REQUIRES: statistics
 
 module {
