@@ -1,5 +1,9 @@
-add_library(MutatorCore STATIC Mutate.cpp MutationRegistry.cpp)
+add_library(MutatorCore STATIC
+  MutationDriverMain.cpp
+  MutationRegistry.cpp
+  RunMutation.cpp)
 target_link_libraries(MutatorCore PUBLIC
+  LLVMFuzzerCLI
   MLIRArithDialect
   MLIRIR
   MLIRParser
@@ -7,6 +11,3 @@ target_link_libraries(MutatorCore PUBLIC
   MLIRSupport
   MutatorSeedDialect
 )
-
-add_subdirectory(FuzzerAdapter)
-add_subdirectory(DriverAdapter)

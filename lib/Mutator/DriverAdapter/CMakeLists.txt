@@ -1,2 +1,0 @@
-add_library(MutatorDriverAdapter STATIC DriverAdapterStats.cpp)
-target_link_libraries(MutatorDriverAdapter PUBLIC MutatorCore)
