@@ -48,11 +48,10 @@ Instruction ops carry the encoding fields as integer attributes:
 
 ```mlir
 bpf.module @prog cpu = 4 {
-  bpf.func @main() {
+  bpf.func @main {
   ^bb0:
     bpf.mov64.ri dst = 1, imm = 42
     bpf.jne64.ri dst = 1, imm = 0, ^bb2, ^bb1
-    bpf.exit
   ^bb1:
     bpf.call imm = 6
     bpf.exit
