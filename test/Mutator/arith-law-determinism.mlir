@@ -1,5 +1,5 @@
-// RUN: mutator-opt --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=42})' %s > %t.a 2>/dev/null
-// RUN: mutator-opt --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=42})' %s > %t.b 2>/dev/null
+// RUN: mutator-mlir --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=42})' %s > %t.a 2>/dev/null
+// RUN: mutator-mlir --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=42})' %s > %t.b 2>/dev/null
 // RUN: diff %t.a %t.b
 
 module {

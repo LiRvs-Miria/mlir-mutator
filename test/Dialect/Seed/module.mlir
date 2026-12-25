@@ -1,5 +1,5 @@
-// RUN: mutator-opt %s | FileCheck %s
-// RUN: mutator-opt %s --verify-roundtrip | FileCheck %s
+// RUN: mutator-mlir %s | FileCheck %s
+// RUN: mutator-mlir %s --verify-roundtrip | FileCheck %s
 
 // CHECK: %{{.+}} = seed.module<hash = "{{[0-9a-f]+}}"> {
 module {
