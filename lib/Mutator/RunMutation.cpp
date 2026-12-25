@@ -1,0 +1,87 @@
+//===- RunMutation.cpp - Shared mutation entry ------------------*- C++ -*-===//
+//
+// Part of the mlir-mutator project under the Apache License v2.0 with LLVM
+// Exceptions. See the LICENSE file for details.
+//
+//===----------------------------------------------------------------------===//
+
+#include "Mutator/RunMutation.h"
+#include "Dialect/Seed/SeedOps.h"
+#include "Mutator/MutationRegistry.h"
+
+#include "mlir/IR/Block.h"
+#include "mlir/IR/Builders.h"
+#include "mlir/IR/MLIRContext.h"
+#include "mlir/IR/OwningOpRef.h"
+#include "mlir/Parser/Parser.h"
+#include "mlir/Pass/PassInstrumentation.h"
+#include "mlir/Pass/PassManager.h"
+
+#include "llvm/ADT/StringExtras.h"
+#include "llvm/Support/SHA1.h"
+#include "llvm/Support/raw_ostream.h"
+
+using namespace mlir;
+
+namespace mlir::mutator {
+
+namespace {
+
+class MutationStatsInstrumentation : public mlir::PassInstrumentation {
+public:
+  void runAfterPass(mlir::Pass *pass, mlir::Operation *) override {
+    mutationStatsCollector().recordPass(*pass);
+  }
+  void runAfterPassFailed(mlir::Pass *pass, mlir::Operation *op) override {
+    runAfterPass(pass, op);
+  }
+};
+
+} // namespace
+
+template <typename RootOpTy>
+llvm::FailureOr<std::string>
+runMutation(llvm::StringRef input, const MutateOptions &options,
+            llvm::function_ref<void(mlir::OpPassManager &,
+                                    const MutateOptions &)>
+                buildPipeline) {
+  MLIRContext &context = mutationContext();
+
+  // Gate parsing on verification so in-tree and hook paths agree: every root
+  // handed to the mutation passes is already structurally valid.
+  ParserConfig parserConfig(&context, /*verifyAfterParse=*/true);
+  auto root = mlir::parseSourceString<RootOpTy>(input, parserConfig);
+  if (!root)
+    return mlir::failure();
+
+  llvm::SHA1 sha;
+  sha.update(input);
+  std::string hash = llvm::toHex(sha.final());
+  OpBuilder builder(&context);
+
+  OwningOpRef<ModuleOp> entry = ModuleOp::create(
+      builder, root->getLoc(), EntryType::get(&context),
+      builder.getStringAttr(hash));
+  Block &body = entry->getBody().emplaceBlock();
+  OpBuilder::atBlockEnd(&body).clone(*root->getOperation());
+
+  PassManager pm(&context, RootOpTy::getOperationName());
+  pm.addInstrumentation(std::make_unique<MutationStatsInstrumentation>());
+  buildPipeline(pm, options);
+  if (failed(pm.run(&body.front())))
+    return mlir::failure();
+
+  std::string out;
+  llvm::raw_string_ostream os(out);
+  body.front().print(os);
+  return out;
+}
+
+// One explicit instantiation per supported input root.
+template llvm::FailureOr<std::string>
+runMutation<::mlir::ModuleOp>(
+    llvm::StringRef input, const MutateOptions &options,
+    llvm::function_ref<void(mlir::OpPassManager &, const MutateOptions &)>
+        buildPipeline);
+
+} // namespace mlir::mutator
