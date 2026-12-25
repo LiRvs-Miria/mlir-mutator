@@ -12,11 +12,10 @@
 
 namespace mlir::mutator {
 
-llvm::FailureOr<std::string>
-mutate(llvm::StringRef input, const MutateOptions &options) {
+llvm::FailureOr<std::string> mutate(llvm::StringRef input,
+                                    const MutateOptions &options) {
   return runMutation<::mlir::ModuleOp>(
-      input, options,
-      [](mlir::OpPassManager &pm, const MutateOptions &opts) {
+      input, options, [](mlir::OpPassManager &pm, const MutateOptions &opts) {
         MutationPipelineOptions pipelineOptions;
         pipelineOptions.bitflip.rngSeed = opts.rngSeed;
         pipelineOptions.bitflip.maxSteps = opts.maxSteps;

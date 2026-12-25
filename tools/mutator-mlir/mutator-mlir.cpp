@@ -35,8 +35,7 @@ int main(int argc, char **argv) {
   registry.insert<mlir::mutator::SeedDialect>();
 
   // Driver-owned options must register before command-line parsing.
-  mlir::mutator::enableStatsPrinting(
-      mlir::mutator::mutatorDriverOptions());
+  mlir::mutator::enableStatsPrinting(mlir::mutator::mutatorDriverOptions());
 
   auto helpHeader = mlir::registerCLIOptions("MLIR mutator driver\n", registry);
   // Keep --help focused on the driver's own options. Unrelated LLVM/MLIR

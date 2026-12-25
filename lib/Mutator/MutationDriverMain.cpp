@@ -11,8 +11,8 @@
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/Parser/Parser.h"
 
-#include "llvm/FuzzMutate/FuzzerCLI.h"
 #include "llvm/ADT/Statistic.h"
+#include "llvm/FuzzMutate/FuzzerCLI.h"
 #include "llvm/Support/CommandLine.h"
 
 using namespace mlir;
@@ -30,8 +30,7 @@ static llvm::cl::opt<bool>
 
 static llvm::cl::opt<bool> PrintMutationRegistry(
     "print-mutation-registry",
-    llvm::cl::desc(
-        "Print the mutation registry, one operation name per line"),
+    llvm::cl::desc("Print the mutation registry, one operation name per line"),
     llvm::cl::init(false), llvm::cl::cat(mutatorDriverCategory));
 
 static llvm::cl::opt<unsigned> MutationRngSeed(
