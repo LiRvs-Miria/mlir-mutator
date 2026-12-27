@@ -10,6 +10,8 @@
 
 #include "Dialect/BPF/BPFDialect.h"
 
+#include "Dialect/BPF/BPFCodec.h"
+
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/OpImplementation.h"
 #include "mlir/IR/SymbolTable.h"
@@ -182,6 +184,17 @@ void EmitOp::print(OpAsmPrinter &printer) {
                       /*printBlockTerminators=*/false);
 }
 
-LogicalResult EmitOp::verify() { return verifyLedger(*this); }
+LogicalResult EmitOp::verify() {
+  if (failed(verifyLedger(*this)))
+    return failure();
+  // The emit image is a claim about the body; re-encode to check it.
+  auto image = encodeImage(cast<ModuleOp>(getBody().front().front()));
+  if (failed(image) ||
+      StringRef(getImage()) !=
+          StringRef(reinterpret_cast<const char *>(image->data()),
+                    image->size()))
+    return emitOpError() << "image does not match the module body";
+  return success();
+}
 
 } // namespace mlir::mutator::bpf

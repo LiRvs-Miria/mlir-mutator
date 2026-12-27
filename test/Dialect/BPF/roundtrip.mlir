@@ -38,7 +38,7 @@ bpf.module @prog cpu = 4 {
 // CHECK:         bpf.module @m cpu = 1 {
 // CHECK:           bpf.func @f {
 // CHECK:             bpf.exit
-// CHECK-LABEL: bpf.emit image = "abcdefgh" {
+// CHECK-LABEL: bpf.emit image = "\95\00\00\00\00\00\00\00" {
 // CHECK:         bpf.module @m cpu = 2 {
 // CHECK:           bpf.func @f {
 // CHECK:             bpf.exit
@@ -49,7 +49,7 @@ bpf.lift image = "12345678" {
     }
   }
 }
-bpf.emit image = "abcdefgh" {
+bpf.emit image = "\95\00\00\00\00\00\00\00" {
   bpf.module @m cpu = 2 {
     bpf.func @f {
       bpf.exit
