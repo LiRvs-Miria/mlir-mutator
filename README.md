@@ -2,8 +2,9 @@
 
 [![CI](https://github.com/LiRvs-Miria/mlir-mutator/actions/workflows/build-ci.yml/badge.svg)](https://github.com/LiRvs-Miria/mlir-mutator/actions/workflows/build-ci.yml)
 
-Grammar-guided fuzzing infrastructure for MLIR, standalone and
-out-of-tree: you feed it MLIR, it prints mutated MLIR.
+Grammar-guided fuzzing infrastructure, standalone and out-of-tree: one
+mutation engine over typed IR, many input languages. You feed it a seed
+document, it prints a mutated one. MLIR and eBPF are the first targets.
 
 Its goal is stability, not novelty: a stable, extensible entry point for
 mutation strategies, so compiler fuzzers, academic projects and security
@@ -19,9 +20,11 @@ ROADMAP.md for the plan and the GitHub milestones for progress.
 The working direction was announced in the
 [Fuzzing MLIR Infrastructure thread](https://discourse.llvm.org/t/fuzzing-mlir-infrastructure/84855/15):
 
-- **Everything is IR.** Three product dialects:
-  - `seed` — inputs as IR; mutation is pass work over typed structure, not
-    byte shoveling
+- **Everything is IR.** Each target has its input dialect, and the
+  campaign model adds two more:
+  - `seed` — MLIR inputs as IR; the dialect of the MLIR target; mutation
+    is pass work over typed structure, not byte shoveling
+  - `bpf` — eBPF instruction images as IR; the dialect of the eBPF target
   - `population` — population state and selection metadata as IR
   - `report` — campaign results as IR
 - **Five pass families** on top of them:
@@ -32,6 +35,11 @@ The working direction was announced in the
   - result analysis — findings and crash classification
   - report transforms — dedup, aggregation, output shapes
 - **Strategies plug in as passes.**
+- **Targets.** Each input language plugs in as one target: one dialect
+  family, one pipeline, one CLI. The eBPF target lifts executable images
+  into the `bpf` dialect, mutates the encoding fields, and emits back to
+  bytes; the kernel verifier is the oracle, outside the loop, so the eBPF
+  campaign runs through the campaign driver rather than libFuzzer.
 
 ## Usage
 
@@ -49,9 +57,9 @@ module {
 ```
 
 ```sh
-./build/bin/mutator-opt --mutate --mutation-rng-seed=2 test/Mutator/mutate-float.mlir
+./build/bin/mutator-mlir --mutate --mutation-rng-seed=2 test/Mutator/mutate-float.mlir
 ```
-`mutator-opt` prints the mutated MLIR to stdout.
+`mutator-mlir` prints the mutated MLIR to stdout.
 ```mlir
 module {
   func.func @f() {
@@ -62,6 +70,15 @@ module {
 ```
 You can change the `--mutation-rng-seed` argument to inspect various
 mutation results.
+
+**The eBPF target:**
+```sh
+./build/bin/mutator-ebpf --mutate prog.bin
+```
+`mutator-ebpf` lifts the executable image into the `bpf` dialect,
+mutates the encoding fields, and prints the mutated image bytes to
+stdout. `--lift` and `--emit` expose the codec for corpus import and
+debugging.
 
 **As a library:**
 See the
@@ -135,7 +152,7 @@ Open a new issue on the
 
 An issue description should include:
 - minimal seed `*.mlir`
-- full `mutator-opt` invocation
+- full `mutator-mlir` invocation
 - LLVM/MLIR version or commit
 
 ## License
