@@ -1,5 +1,6 @@
 add_mlir_dialect_library(MutatorBPFDialect
         BPFDialect.cpp
+        BPFCodec.cpp
         BPFOps.cpp
 
         ADDITIONAL_HEADER_DIRS

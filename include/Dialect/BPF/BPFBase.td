@@ -62,7 +62,9 @@ def BPF_FuncOp : BPF_Op<"func",
 //===----------------------------------------------------------------------===//
 
 // One instruction form per op; fields are attributes, not operands, since
-// there is no SSA form at instruction level.
+// there is no SSA form at instruction level. The `opCode` fields are
+// documentation; the codec table in BPFEncoding.h is what decodes and
+// encodes, and the unit tests pin the two against each other.
 class BPF_Inst<string mnemonic, string fmt, int minCpu = 1,
                list<Trait> traits = []> :
         BPF_Op<mnemonic, !listconcat([Pure, BPFInstTrait],

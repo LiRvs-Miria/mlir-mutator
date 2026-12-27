@@ -147,7 +147,7 @@ template <class LedgerOp> LogicalResult verifyLedger(LedgerOp op) {
 }
 } // namespace
 
-ParseResult LiftOP::parse(OpAsmParser &parser, OperationState &result) {
+ParseResult LiftOp::parse(OpAsmParser &parser, OperationState &result) {
   std::string image;
   if (parser.parseKeyword("image") || parser.parseEqual() ||
       parser.parseString(&image))
@@ -160,7 +160,7 @@ ParseResult LiftOP::parse(OpAsmParser &parser, OperationState &result) {
   return success();
 }
 
-void LiftOP::print(OpAsmPrinter &printer) {
+void LiftOp::print(OpAsmPrinter &printer) {
   printer << " image = ";
   printer.printAttribute(StringAttr::get((*this)->getContext(), getImage()));
   printer << " ";
@@ -168,13 +168,13 @@ void LiftOP::print(OpAsmPrinter &printer) {
                       /*printBlockTerminators=*/false);
 }
 
-LogicalResult LiftOP::verify() { return verifyLedger(*this); }
+LogicalResult LiftOp::verify() { return verifyLedger(*this); }
 
-ParseResult EmitOP::parse(OpAsmParser &parser, OperationState &result) {
-  return LiftOP::parse(parser, result);
+ParseResult EmitOp::parse(OpAsmParser &parser, OperationState &result) {
+  return LiftOp::parse(parser, result);
 }
 
-void EmitOP::print(OpAsmPrinter &printer) {
+void EmitOp::print(OpAsmPrinter &printer) {
   printer << " image = ";
   printer.printAttribute(StringAttr::get((*this)->getContext(), getImage()));
   printer << " ";
@@ -182,6 +182,6 @@ void EmitOP::print(OpAsmPrinter &printer) {
                       /*printBlockTerminators=*/false);
 }
 
-LogicalResult EmitOP::verify() { return verifyLedger(*this); }
+LogicalResult EmitOp::verify() { return verifyLedger(*this); }
 
 } // namespace mlir::mutator::bpf

@@ -1,6 +1,11 @@
-add_executable(MutatorTests ArithLawWalkTest.cpp BitflipTest.cpp MutationRegistryTest.cpp)
+add_executable(MutatorTests
+               ArithLawWalkTest.cpp
+               BPFCodecTest.cpp
+               BitflipTest.cpp
+               MutationRegistryTest.cpp)
 target_link_libraries(MutatorTests PRIVATE
   MutatorCore
+  MutatorBPFDialect
   MLIRFuncDialect
   MLIRLLVMDialect
   GTest::gtest

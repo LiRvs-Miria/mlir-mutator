@@ -12,7 +12,7 @@
 include "Dialect/BPF/BPFBase.td"
 
 multiclass BPF_Ledger<string mnemonic> {
-  def OP : BPF_Op<mnemonic, [SymbolTable, NoTerminator]> {
+  def Op : BPF_Op<mnemonic, [SymbolTable, NoTerminator]> {
     let summary = mnemonic # " ledger op recording one boundary image";
     let description = [{
       Carries the raw image bytes the module was lifted from or encodes to.
