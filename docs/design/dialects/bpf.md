@@ -166,6 +166,21 @@ from a `bpf.emit` op's attribute.
   reloc, unsupported class, multiple functions, ...). The report goes
   with the campaign notes, not into CI.
 
+Decided when building the codec (E3):
+
+- Encoding fields an instruction form does not carry must be zero, and
+  the `lddw` continuation slot must be canonical (zero opcode,
+  registers and offset). Accepted images are the canonical encodings;
+  anything else is a classified failure (`non-canonical`), since exact
+  byte round-trip is only owed for accepted images.
+- An image whose straight-line code runs into a jump target (a block
+  with no terminator) is rejected as `missing-terminator`: the dialect
+  has no implicit fallthrough edge to a labeled block.
+- A jump back at the entry slot is rejected as `bad-jump`: the entry
+  block of a region may not have predecessors.
+- Jumps into the second slot of an `lddw` are rejected with a class
+  (`bad-jump`); reject-with-class, not structural normalization.
+
 ## 8. Integration
 
 - The `ebpf` target (`../driver/targets.md`) takes a `bpf.lift`
@@ -192,11 +207,13 @@ from a `bpf.emit` op's attribute.
 
 ## 10. Open questions
 
-- How lift classifies jumps into the second slot of an `lddw` and
-  other overlapping-instruction images; E3 decides between
-  reject-with-class and structural normalization.
 - Whether v0 needs the long-jump opcode (`gotol`); the corpus scan
-  decides.
+  decides. The scan waits on a kernel tree with selftests objects.
+- The golden field-placement vectors go through the system uapi header
+  (`<linux/bpf.h>`, opcode tables and `struct bpf_insn`). The
+  alternative — assembling goldens with the in-tree BPF backend — needs
+  the BPF target enabled in the linked LLVM build; revisit if the
+  system-header dependency bites on a CI image without linux-libc-dev.
 
 ## 11. Acceptance (E2–E4)
 
