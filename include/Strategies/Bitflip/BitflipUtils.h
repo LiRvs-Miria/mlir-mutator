@@ -15,9 +15,8 @@
 
 namespace mlir::mutator {
 
-/// Whether flipAttribute can mutate this attribute; drives the pool gate.
-bool isFlipableAttribute(Attribute attr);
-
+/// Draw one seeded flip of `attr`; null when the kind admits no flip
+/// (applicability itself is the dialect-side pre-predicate).
 Attribute flipAttribute(Attribute attr, std::mt19937 &rng);
 
 } // namespace mlir::mutator

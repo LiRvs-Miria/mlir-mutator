@@ -11,7 +11,7 @@
 
 include "mlir/Pass/PassBase.td"
 
-def MutatorBitflipPass : Pass<"mutator-bitflip", "ModuleOp"> {
+def MutatorBitflipPass : Pass<"mutator-bitflip", "::mlir::ModuleOp"> {
   let summary =
       "Flip one bit of a random integer attribute on a random operation";
   let statistics =
@@ -26,7 +26,7 @@ def MutatorBitflipPass : Pass<"mutator-bitflip", "ModuleOp"> {
   ];
 }
 
-def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "ModuleOp"> {
+def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "::mlir::ModuleOp"> {
   let summary =
       "Swap a random operation with a same-signature operation from the module";
   let statistics =
@@ -39,7 +39,7 @@ def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "ModuleOp"> {
   ];
 }
 
-def MutatorArithLawWalkPass : Pass<"mutator-arith-law-walk", "ModuleOp"> {
+def MutatorArithLawWalkPass : Pass<"mutator-arith-law-walk", "::mlir::ModuleOp"> {
   let summary = "Apply seeded arith law rewrites (law-walk strategy)";
   let statistics =
       [Statistic<"numAttempts", "num-attempts",

@@ -1,5 +1,6 @@
 // RUN: mutator-mlir %s --verify-roundtrip | FileCheck %s
 
+// The full plan pipeline of the design (§4.2).
 // CHECK: mutate.module rng_seed = 0 {
 mutate.module rng_seed = 0 {
   // CHECK: %{{.+}} = mutate.entry<hash = "{{[0-9a-f]+}}"> {
@@ -13,5 +14,15 @@ mutate.module rng_seed = 0 {
     }
   } : !mutate.entry
   // CHECK: } : !mutate.entry
+  // CHECK: %{{.+}} = mutate.randomize %{{.+}} : !mutate.op_list
+  %1 = mutate.randomize %0 : !mutate.op_list
+  // CHECK: %{{.+}} = mutate.front %{{.+}} : !mutate.op
+  %2 = mutate.front %1 : !mutate.op
+  // CHECK: %{{.+}} = mutate.bitflip %{{.+}} : !mutate.op
+  %3 = mutate.bitflip %2 : !mutate.op
+  // CHECK: %{{.+}} = mutate.rewrite %{{.+}}, %{{.+}} : !mutate.entry
+  %4 = mutate.rewrite %3, %0 : !mutate.entry
+  // CHECK: %{{.+}} = mutate.check_mutated %{{.+}}, %{{.+}} : !mutate.result
+  %5 = mutate.check_mutated %4, %0 : !mutate.result
 }
 // CHECK: }

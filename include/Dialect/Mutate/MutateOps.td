@@ -25,8 +25,10 @@ class Mutate_Op<string mnemonic, list<Trait> traits = []> :
 // Mutate op definitions.
 //===----------------------------------------------------------------------===//
 
-def Mutate_ModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArguments,
-                                           NoTerminator]> {
+// Not `Mutate_ModuleOp`: a `mutator::ModuleOp` class name would shadow
+// `::mlir::ModuleOp` across the tree (pass roots, engine roots).
+def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArguments,
+                                               NoTerminator]> {
   let summary = "outer container of one mutation plan";
   let description = [{
     Wraps one whole mutation plan: a seeded, declarative pipeline over
@@ -66,25 +68,95 @@ def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator]> {
   let hasVerifier = 1;
 }
 
-def Mutate_BitflipOp : Mutate_Op<"bitflip", [Pure, NoTerminator]> {
-  let summary = "records a bitflip mutation of an entry";
+def Mutate_BitflipOp : Mutate_Op<"bitflip", [Pure]> {
+  let summary = "declare a bitflip mutation of the selected operation";
   let description = [{
-    Ledger op: records that a new entry was derived from `input` by the
-    bitflip mutation strategy. The op does not perform the mutation;
-    mutation transforms run as passes over the input. The body region
-    holds the mutated module.
+    Declares that one flippable value attribute of the target operation
+    gets one seeded flip. The op does not resolve the target and does
+    not perform the flip.
 
-    `input` is never modified: value semantics, the new entry is a new
-    value.
+    Applicability is the execution predicate owned by this op:
+    `BitflipOp::matches` is the pre-predicate (ConstantLike target,
+    flippable value attribute present as an attribute of the op); the
+    implementation pass applies the drawn flip through
+    `BitflipOp::applyFlip`, the post-predicate that re-checks the op
+    invariants and restores the original value when they no longer
+    hold.
   }];
 
-  let arguments = (ins Mutate_EntryType:$input, StrAttr:$hash);
-  let regions = (region SizedRegion<1>:$body);
-  let results = (outs Mutate_EntryType:$entry);
+  let arguments = (ins Mutate_OpType:$op);
+  let results = (outs Mutate_OpType:$result);
 
-  let assemblyFormat =
-      "$input `<` `hash` `=` $hash `>` $body attr-dict `:` type($entry)";
-  let hasVerifier = 1;
+  let extraClassDeclaration = [{
+    /// Whether the flip can apply to `op` (the pre-predicate).
+    static bool matches(Operation *op);
+
+    /// Set `name` to `flipped`, restoring `original` if the op
+    /// invariants then fail (the post-predicate).
+    static bool applyFlip(Operation *op, StringAttr name,
+                          Attribute original, Attribute flipped);
+  }];
+
+  let assemblyFormat = "$op attr-dict `:` type($result)";
+}
+
+def Mutate_RandomizeOp : Mutate_Op<"randomize", [Pure]> {
+  let summary = "shuffle the entry's candidate operations";
+  let description = [{
+    Declares the uniform randomization over the candidate operations of
+    an entry; the implementation pass resolves it to a seeded shuffle.
+    The list order is the selection order.
+  }];
+
+  let arguments = (ins Mutate_EntryType:$entry);
+  let results = (outs Mutate_OpListType:$op_list);
+
+  let assemblyFormat = "$entry attr-dict `:` type($op_list)";
+}
+
+def Mutate_FrontOp : Mutate_Op<"front", [Pure]> {
+  let summary = "select the first candidate of the shuffled list";
+  let description = [{
+    Takes the head of an `!mutate.op_list` produced by
+    `mutate.randomize`; with a uniformly shuffled list this equals
+    drawing one target operation uniformly.
+  }];
+
+  let arguments = (ins Mutate_OpListType:$list);
+  let results = (outs Mutate_OpType:$result);
+
+  let assemblyFormat = "$list attr-dict `:` type($result)";
+}
+
+def Mutate_RewriteOp : Mutate_Op<"rewrite", [Pure]> {
+  let summary = "write the mutated operation back into its entry";
+  let description = [{
+    Produces the entry value holding the mutated module: a functional
+    new value over the original entry. The implementation realizes it
+    as an in-place update of the interpreter's working copy; the new
+    entry's `hash` is the content digest of the new body.
+  }];
+
+  let arguments = (ins Mutate_OpType:$op, Mutate_EntryType:$entry);
+  let results = (outs Mutate_EntryType:$result);
+
+  let assemblyFormat = "$op `,` $entry attr-dict `:` type($result)";
+}
+
+def Mutate_CheckMutatedOp : Mutate_Op<"check_mutated", [Pure]> {
+  let summary = "compare the rewritten entry against the original";
+  let description = [{
+    Compares the content digests of the rewritten entry and the
+    original entry. A digest mismatch means the plan committed a
+    mutation and the result carries the mutated module content; equal
+    digests, or a failed execution predicate, yield an empty result
+    that the custom-mutator hook rejects without writing.
+  }];
+
+  let arguments = (ins Mutate_EntryType:$mutated, Mutate_EntryType:$original);
+  let results = (outs Mutate_ResultType:$result);
+
+  let assemblyFormat = "$mutated `,` $original attr-dict `:` type($result)";
 }
 
 #endif // MUTATE_OPS

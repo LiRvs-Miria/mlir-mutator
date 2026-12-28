@@ -9,6 +9,8 @@
 #include "Strategies/Bitflip/BitflipUtils.h"
 #include "Strategies/Passes.h"
 
+#include "Dialect/Mutate/MutateOps.h"
+
 #include "mlir/IR/Matchers.h"
 #include "mlir/IR/PatternMatch.h"
 
@@ -33,19 +35,6 @@ public:
   FlipConstantValuePattern(MLIRContext *context, std::mt19937 &rng)
       : OpTraitRewritePattern(context), rng(rng) {}
 
-  static bool matches(Operation *op) {
-    Attribute value;
-    if (!matchPattern(op, m_Constant(&value)))
-      return false;
-    if (!isFlipableAttribute(value))
-      return false;
-    // Constants may store their value under no attribute (e.g. in
-    // properties); only ops with a same-valued attribute are drawable.
-    return llvm::any_of(op->getAttrs(), [&](NamedAttribute attr) {
-      return attr.getValue() == value;
-    });
-  }
-
   LogicalResult matchAndRewrite(Operation *op,
                                 PatternRewriter &rewriter) const override {
     Attribute value;
@@ -60,14 +49,12 @@ public:
     Attribute flipped = flipAttribute(namedAttr.getValue(), rng);
     if (!flipped)
       return failure();
+    // The post-predicate re-verifies the op and restores on failure;
     // PatternRewriter does not verify rewrites itself.
-    Attribute original = namedAttr.getValue();
     bool legal = false;
     rewriter.modifyOpInPlace(op, [&] {
-      op->setAttr(namedAttr.getName(), flipped);
-      legal = succeeded(op->getName().verifyInvariants(op));
-      if (!legal)
-        op->setAttr(namedAttr.getName(), original);
+      legal = BitflipOp::applyFlip(op, namedAttr.getName(),
+                                   namedAttr.getValue(), flipped);
     });
     return success(legal);
   }
@@ -94,7 +81,7 @@ void MutatorBitflipPass::runOnOperation() {
   // Deterministic pool collection.
   SmallVector<Operation *, 8> pool;
   root->walk([&](Operation *op) {
-    if (FlipConstantValuePattern::matches(op))
+    if (BitflipOp::matches(op))
       pool.push_back(op);
     return WalkResult::advance();
   });

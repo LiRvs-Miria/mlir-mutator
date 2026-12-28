@@ -37,3 +37,63 @@ mutate.module rng_seed = -1 {
     builtin.module {}
   } : !mutate.entry
 }
+
+// -----
+
+mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  %1 = mutate.randomize %0 : !mutate.op_list
+  %2 = mutate.front %1 : !mutate.op
+  %3 = mutate.bitflip %2 : !mutate.op
+  %4 = mutate.rewrite %3, %0 : !mutate.entry
+  // expected-error@below {{invalid kind of type specified}}
+  %5 = mutate.check_mutated %4, %0 : !mutate.op_list
+}
+
+// -----
+
+mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  %1 = mutate.randomize %0 : !mutate.op_list
+  %2 = mutate.front %1 : !mutate.op
+  // expected-error@below {{invalid kind of type specified}}
+  %3 = mutate.bitflip %2 : !mutate.op_list
+}
+
+// -----
+
+mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  // expected-error@below {{invalid kind of type specified}}
+  %1 = mutate.randomize %0 : !mutate.op
+}
+
+// -----
+
+mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  %1 = mutate.randomize %0 : !mutate.op_list
+  // expected-error@below {{invalid kind of type specified}}
+  %2 = mutate.front %1 : !mutate.entry
+}
+
+// -----
+
+mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  %1 = mutate.randomize %0 : !mutate.op_list
+  %2 = mutate.front %1 : !mutate.op
+  %3 = mutate.bitflip %2 : !mutate.op
+  // expected-error@below {{invalid kind of type specified}}
+  %4 = mutate.rewrite %3, %0 : !mutate.result
+}
