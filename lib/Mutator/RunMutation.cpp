@@ -7,7 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mutator/RunMutation.h"
-#include "Dialect/Seed/SeedOps.h"
+#include "Dialect/Mutate/MutateOps.h"
 #include "Mutator/MutationRegistry.h"
 
 #include "mlir/IR/Block.h"
@@ -59,9 +59,9 @@ llvm::FailureOr<std::string> runMutation(
   std::string hash = llvm::toHex(sha.final());
   OpBuilder builder(&context);
 
-  OwningOpRef<ModuleOp> entry =
-      ModuleOp::create(builder, root->getLoc(), EntryType::get(&context),
-                       builder.getStringAttr(hash));
+  OwningOpRef<EntryOp> entry =
+      EntryOp::create(builder, root->getLoc(), EntryType::get(&context),
+                      builder.getStringAttr(hash));
   Block &body = entry->getBody().emplaceBlock();
   OpBuilder::atBlockEnd(&body).clone(*root->getOperation());
 

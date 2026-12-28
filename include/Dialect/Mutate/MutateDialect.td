@@ -1,4 +1,4 @@
-//===- SeedDialect.td - Seed dialect -----------------------*- tablegen -*-===//
+//===- MutateDialect.td - Mutate dialect -----------------------*- tablegen -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -6,29 +6,27 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef SEED_DIALECT
-#define SEED_DIALECT
+#ifndef MUTATE_DIALECT
+#define MUTATE_DIALECT
 
 include "mlir/IR/OpBase.td"
 
 //===----------------------------------------------------------------------===//
-// Seed dialect definition.
+// Mutate dialect definition.
 //===----------------------------------------------------------------------===//
 
-def Seed_Dialect : Dialect {
-    let name = "seed";
-    let summary = "A fuzzing seed dialect.";
+def Mutate_Dialect : Dialect {
+    let name = "mutate";
+    let summary = "A fuzzing mutation dialect.";
     let description = [{
         Fuzzing inputs represented as IR. Mutation is pass work over typed
         structure, not byte shoveling.
     }];
     let cppNamespace = "::mlir::mutator";
 
-    let useDefaultTypePrinterParser = 1;
-
-    let extraClassDeclaration = [{
-        void registerTypes();
-    }];
+    let useDefaultOperationRegistration = 1;
+    let hasTypes = 1;
+    let hasInitializer = 0;
 }
 
-#endif // SEED_DIALECT
+#endif // MUTATE_DIALECT

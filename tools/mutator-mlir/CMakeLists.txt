@@ -6,7 +6,7 @@ set(LIBS
     MLIRRegisterAllDialects
     MLIRRegisterAllPasses
     MutatorCore
-    MutatorSeedDialect
+    MutatorMutateDialect
   )
 add_llvm_executable(mutator-mlir mutator-mlir.cpp)
 

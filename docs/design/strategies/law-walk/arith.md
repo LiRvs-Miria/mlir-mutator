@@ -161,7 +161,7 @@ Per step:
 - No cross-language trace equality with the prototype (different PRNG,
   different candidate order). What must agree is the mutation
   contract; the offline evaluator spot-check is the reconciliation.
-- No FuzzerAdapter / seed dialect / population integration. The
+- No FuzzerAdapter / mutate dialect / population integration. The
   `--mutate` pipeline stays untouched (flag defaults off).
 - No `nsw`/`nuw` ops (skipped, §4); no vector forms; no other
   dialects.

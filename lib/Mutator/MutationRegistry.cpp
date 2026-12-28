@@ -8,7 +8,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mutator/MutationRegistry.h"
-#include "Dialect/Seed/SeedDialect.h"
+#include "Dialect/Mutate/MutateDialect.h"
 
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/IR/MLIRContext.h"
@@ -33,7 +33,7 @@ MLIRContext &mutationContext() {
     llvm::EnableStatistics(/*DoPrintOnExit=*/false);
     DialectRegistry registry;
     registerAllDialects(registry);
-    registry.insert<SeedDialect>();
+    registry.insert<MutateDialect>();
     auto ctx = std::make_unique<MLIRContext>(registry);
     ctx->disableMultithreading();
     ctx->getDiagEngine().registerHandler([](Diagnostic &) {});

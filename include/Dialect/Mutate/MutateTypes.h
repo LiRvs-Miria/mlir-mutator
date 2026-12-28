@@ -1,4 +1,4 @@
-//===- SeedTypes.h - Seed dialect types -----------------------*- C++ -*-===//
+//===- MutateTypes.h - Mutate dialect types -----------------------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -6,13 +6,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MUTATOR_SEEDTYPES_H
-#define MUTATOR_SEEDTYPES_H
+#ifndef MUTATOR_MUTATETYPES_H
+#define MUTATOR_MUTATETYPES_H
 
 #include "mlir/IR/BuiltinTypes.h"
-#include "mlir/IR/QuantStorageTypeInterface.h"
 
 #define GET_TYPEDEF_CLASSES
-#include "Dialect/Seed/SeedOpsTypes.h.inc"
+#include "Dialect/Mutate/MutateOpsTypes.h.inc"
 
-#endif // MUTATOR_SEEDTYPES_H
+#endif // MUTATOR_MUTATETYPES_H

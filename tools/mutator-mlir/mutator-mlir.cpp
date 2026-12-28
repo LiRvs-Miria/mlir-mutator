@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Dialect/Seed/SeedDialect.h"
+#include "Dialect/Mutate/MutateDialect.h"
 #include "Mutator/Mutate.h"
 #include "Mutator/MutationDriverMain.h"
 #include "Mutator/MutationRegistry.h"
@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
   // Driver registry for parsing inputs and -p pipelines.
   mlir::DialectRegistry registry;
   mlir::registerAllDialects(registry);
-  registry.insert<mlir::mutator::SeedDialect>();
+  registry.insert<mlir::mutator::MutateDialect>();
 
   // Driver-owned options must register before command-line parsing.
   mlir::mutator::enableStatsPrinting(mlir::mutator::mutatorDriverOptions());

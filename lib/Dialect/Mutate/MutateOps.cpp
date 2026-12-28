@@ -1,4 +1,4 @@
-//===- SeedOps.cpp - Seed dialect ops -------------------------*- C++ -*-===//
+//===- MutateOps.cpp - Mutate dialect ops -------------------------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Dialect/Seed/SeedOps.h"
+#include "Dialect/Mutate/MutateOps.h"
 
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/RegionKindInterface.h"
@@ -16,13 +16,13 @@
 using namespace mlir::mutator;
 
 #define GET_OP_CLASSES
-#include "Dialect/Seed/SeedOps.cpp.inc"
+#include "Dialect/Mutate/MutateOps.cpp.inc"
 
 //===----------------------------------------------------------------------===//
-// Seed ops.
+// Mutate ops.
 //===----------------------------------------------------------------------===//
 
-// Entry payload invariant shared by Seed_ModuleOp and Seed_BitflipOp: the
+// Entry payload invariant shared by Mutate_EntryOp and Mutate_BitflipOp: the
 // body region holds exactly one operation, a builtin.module.
 static ::mlir::LogicalResult verifyEntryBody(::mlir::Operation *op,
                                              ::mlir::Region &body) {
@@ -36,7 +36,7 @@ static ::mlir::LogicalResult verifyEntryBody(::mlir::Operation *op,
   return ::mlir::success();
 }
 
-::mlir::LogicalResult ModuleOp::verify() {
+::mlir::LogicalResult EntryOp::verify() {
   return verifyEntryBody(*this, getBody());
 }
 

@@ -1,4 +1,4 @@
-//===- SeedTypes.td - Seed dialect types -------------------*- tablegen -*-===//
+//===- MutateTypes.td - Mutate dialect types -------------------*- tablegen -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -6,26 +6,26 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef SEED_TYPES
-#define SEED_TYPES
+#ifndef MUTATE_TYPES
+#define MUTATE_TYPES
 
 include "mlir/IR/AttrTypeBase.td"
-include "Dialect/Seed/SeedDialect.td"
+include "Dialect/Mutate/MutateDialect.td"
 
 //===----------------------------------------------------------------------===//
-// Seed type definitions
+// Mutate type definitions
 //===----------------------------------------------------------------------===//
 
-class Seed_Type<string name, string typeMnemonic, list<Trait> traits = []>
-    : TypeDef<Seed_Dialect, name, traits> {
+class Mutate_Type<string name, string typeMnemonic, list<Trait> traits = []>
+    : TypeDef<Mutate_Dialect, name, traits> {
   let mnemonic = typeMnemonic;
 }
 
-def Seed_EntryType : Seed_Type<"Entry", "entry"> {
-  let summary = "A handle to a seed entry";
+def Mutate_EntryType : Mutate_Type<"Entry", "entry"> {
+  let summary = "A handle to an entry";
   let description = [{
     A handle to one fuzzing input represented as IR. The input itself is
-    generic MLIR; the seed dialect does not type its contents.
+    generic MLIR; the mutate dialect does not type its contents.
 
     Value semantics: entries are immutable. Mutation ops produce new
     entries; a registered entry is never modified in place.
@@ -37,4 +37,4 @@ def Seed_EntryType : Seed_Type<"Entry", "entry"> {
   let assemblyFormat = "";
 }
 
-#endif // SEED_TYPES
+#endif // MUTATE_TYPES

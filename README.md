@@ -20,12 +20,12 @@ The working direction was announced in the
 [Fuzzing MLIR Infrastructure thread](https://discourse.llvm.org/t/fuzzing-mlir-infrastructure/84855/15):
 
 - **Everything is IR.** Three product dialects:
-  - `seed` — inputs as IR; mutation is pass work over typed structure, not
+  - `mutate` — inputs as IR; mutation is pass work over typed structure, not
     byte shoveling
   - `population` — population state and selection metadata as IR
   - `report` — campaign results as IR
 - **Five pass families** on top of them:
-  - mutation transforms — bitflip / arith / splice / havoc over seed IR
+  - mutation transforms — bitflip / arith / splice / havoc over mutate IR
   - strategy analysis — picks the next round's strategy from feedback, as an
     MLIR analysis with caching and invalidation
   - coverage analysis — bitmap/graph annotation, novelty signals

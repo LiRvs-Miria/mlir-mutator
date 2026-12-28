@@ -9,5 +9,5 @@ target_link_libraries(MutatorCore PUBLIC
   MLIRParser
   MLIRRegisterAllDialects
   MLIRSupport
-  MutatorSeedDialect
+  MutatorMutateDialect
 )

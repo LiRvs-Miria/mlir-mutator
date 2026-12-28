@@ -5,4 +5,4 @@
 // CHECK: arith.constant
 // CHECK-NOT: func.func
 // CHECK-NOT: scf.for
-// CHECK-NOT: seed.entry
+// CHECK-NOT: mutate.entry

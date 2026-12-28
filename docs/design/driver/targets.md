@@ -12,7 +12,7 @@ is in `../dialects/bpf.md`.
 
 ## 1. Overview
 
-The engine is target-agnostic: the seed wrapper entry, the seeded RNG
+The engine is target-agnostic: the entry wrapper, the seeded RNG
 contract, the attempt/hit/restore statistics, the driver adapter, and
 the determinism/legality/soundness contract know no input language.
 
@@ -47,7 +47,7 @@ FailureOr<std::string> mutateEbpf(StringRef input, const MutateOptions &options)
 ```
 
 An entry parses the input under its target's dialects (structural
-legality on parse), wraps the root in `seed.module`, runs the bound
+legality on parse), wraps the root in `mutate.entry`, runs the bound
 pipeline, and collects the result. Ownership follows
 `MutationRegistry.h`: one process-wide context, serialized calls,
 per-process counters. The mutation contract applies per target;
@@ -72,7 +72,7 @@ mutationDriverMain(argc, argv, mutateEbpf);
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| Target boundary | fuzz-input bytes; seed wrapper, RNG and statistics stay in the engine | language specifics stay in the target |
+| Target boundary | fuzz-input bytes; entry wrapper, RNG and statistics stay in the engine | language specifics stay in the target |
 | Fuzz-input encoding | text for both targets: MLIR text, bpf assembly | one CLI/stdin flow and readable seeds; executable images go through the dialect codec (`../dialects/bpf.md`) |
 | Strategy binding | per-target pipeline builder; `MutateOptions` keeps seed and step budget | strategies are passes; the target lists the ones it enables |
 | Legality | target-relative structural validity | for `ebpf` the kernel verifier is the oracle; a gate on it would leave nothing to test |
@@ -83,11 +83,11 @@ mutationDriverMain(argc, argv, mutateEbpf);
 
 ## 4. Integration
 
-- `lib/Mutator/`: the shared core the entries call (seed wrapper,
+- `lib/Mutator/`: the shared core the entries call (entry wrapper,
   seeded RNG, statistics, `DriverAdapter`) and the shared `runMutation`
   entry;
 - `lib/Target/MLIR/`: the MLIR target; exports `mutate()` (parse
-  `builtin.module`, verify on parse, seed wrap, `buildMutationPipeline`,
+  `builtin.module`, verify on parse, entry wrap, `buildMutationPipeline`,
   print);
 - `lib/Target/EBPF/`: the eBPF target; exports `mutateEbpf()` (bpf
   dialect registration, assembly decode and encode, initial pipeline);
@@ -154,5 +154,5 @@ What follows for the `ebpf` target:
   framed stream, or repeated file arguments) is settled when the
   campaign driver is written; this document fixes only that the driver
   adapter is the primary form.
-- The seed dialect's `seed.module` wrapper accepts target-specific
+- The mutate dialect's `mutate.entry` wrapper accepts target-specific
   roots: the `ebpf` input root is a `bpf.lift` document.

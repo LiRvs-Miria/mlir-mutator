@@ -26,7 +26,7 @@ Every mutation strategy in this repo is held to three properties:
 
 - **Target** — a named mutation domain: one input language, its
   encoding, the dialect registry its IR parses under, and the mutation
-  strategy set. The shared engine core (seed wrapper, seeded RNG,
+  strategy set. The shared engine core (entry wrapper, seeded RNG,
   statistics, the mutation contract) is target-agnostic; a target
   lands as one dialect family, one pipeline builder, and one CLI.
   Design: `driver/targets.md`.
@@ -40,7 +40,7 @@ Every mutation strategy in this repo is held to three properties:
 
 ## Strategy mechanics
 
-- **Strategy pass** — a pass over seed IR that mutates the module.
+- **Strategy pass** — a pass over mutate IR that mutates the module.
   Strategies plug in as passes; each is registered as a normal MLIR
   pass and driven through the target's CLI tool or the mutation
   adapter.

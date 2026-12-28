@@ -1,4 +1,4 @@
-//===- SeedOps.h - Seed dialect ops ---------------------------*- C++ -*-===//
+//===- MutateOps.h - Mutate dialect ops ---------------------------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -6,20 +6,17 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MUTATOR_SEEDOPS_H
-#define MUTATOR_SEEDOPS_H
+#ifndef MUTATOR_MUTATEOPS_H
+#define MUTATOR_MUTATEOPS_H
 
-#include "mlir/Bytecode/BytecodeOpInterface.h"
 #include "mlir/IR/Dialect.h"
-#include "mlir/IR/DialectInterface.h"
 #include "mlir/IR/OpDefinition.h"
-#include "mlir/IR/QuantStorageTypeInterface.h"
 #include "mlir/Interfaces/SideEffectInterfaces.h"
 
-#include "Dialect/Seed/SeedDialect.h"
-#include "Dialect/Seed/SeedTypes.h"
+#include "Dialect/Mutate/MutateDialect.h"
+#include "Dialect/Mutate/MutateTypes.h"
 
 #define GET_OP_CLASSES
-#include "Dialect/Seed/SeedOps.h.inc"
+#include "Dialect/Mutate/MutateOps.h.inc"
 
-#endif // MUTATOR_SEEDOPS_H
+#endif // MUTATOR_MUTATEOPS_H
