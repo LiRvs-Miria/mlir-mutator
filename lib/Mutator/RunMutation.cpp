@@ -1,18 +1,16 @@
-//===- Mutate.cpp - Mutator adapter core ----------------------*- C++ -*-===//
+//===- RunMutation.cpp - Shared mutation entry ------------------*- C++ -*-===//
 //
 // Part of the mlir-mutator project under the Apache License v2.0 with LLVM
 // Exceptions. See the LICENSE file for details.
 //
 //===----------------------------------------------------------------------===//
 
-#include "Mutator/Mutate.h"
+#include "Mutator/RunMutation.h"
 #include "Dialect/Seed/SeedOps.h"
 #include "Mutator/MutationRegistry.h"
-#include "Strategies/Pipelines.h"
 
 #include "mlir/IR/Block.h"
 #include "mlir/IR/Builders.h"
-#include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OwningOpRef.h"
 #include "mlir/Parser/Parser.h"
@@ -25,12 +23,14 @@
 
 using namespace mlir;
 
+namespace mlir::mutator {
+
 namespace {
 
 class MutationStatsInstrumentation : public mlir::PassInstrumentation {
 public:
   void runAfterPass(mlir::Pass *pass, mlir::Operation *) override {
-    mutator::mutationStatsCollector().recordPass(*pass);
+    mutationStatsCollector().recordPass(*pass);
   }
   void runAfterPassFailed(mlir::Pass *pass, mlir::Operation *op) override {
     runAfterPass(pass, op);
@@ -39,15 +39,18 @@ public:
 
 } // namespace
 
-llvm::FailureOr<std::string>
-mlir::mutator::mutate(llvm::StringRef input, const MutateOptions &options) {
-  MLIRContext &context = mutator::mutationContext();
+template <typename RootOpTy>
+llvm::FailureOr<std::string> runMutation(
+    llvm::StringRef input, const MutateOptions &options,
+    llvm::function_ref<void(mlir::OpPassManager &, const MutateOptions &)>
+        buildPipeline) {
+  MLIRContext &context = mutationContext();
 
-  // Gate parsing on verification so in-tree and hook paths agree: every module
-  // handed to the mutation passes is already semantically valid.
+  // Gate parsing on verification so in-tree and hook paths agree: every root
+  // handed to the mutation passes is already structurally valid.
   ParserConfig parserConfig(&context, /*verifyAfterParse=*/true);
-  auto module = mlir::parseSourceString<mlir::ModuleOp>(input, parserConfig);
-  if (!module)
+  auto root = mlir::parseSourceString<RootOpTy>(input, parserConfig);
+  if (!root)
     return mlir::failure();
 
   llvm::SHA1 sha;
@@ -55,23 +58,15 @@ mlir::mutator::mutate(llvm::StringRef input, const MutateOptions &options) {
   std::string hash = llvm::toHex(sha.final());
   OpBuilder builder(&context);
 
-  OwningOpRef<ModuleOp> entry = mutator::ModuleOp::create(
-      builder, module->getLoc(), mutator::EntryType::get(&context),
-      builder.getStringAttr(hash));
+  OwningOpRef<ModuleOp> entry =
+      ModuleOp::create(builder, root->getLoc(), EntryType::get(&context),
+                       builder.getStringAttr(hash));
   Block &body = entry->getBody().emplaceBlock();
-  OpBuilder::atBlockEnd(&body).clone(*module->getOperation());
+  OpBuilder::atBlockEnd(&body).clone(*root->getOperation());
 
-  // Transform passes over the inner module; mutationRngSeed drives the
-  // per-call RNG.
-  mlir::PassManager pm(&context, "builtin.module");
+  PassManager pm(&context, RootOpTy::getOperationName());
   pm.addInstrumentation(std::make_unique<MutationStatsInstrumentation>());
-  mlir::mutator::MutationPipelineOptions pipelineOptions;
-  pipelineOptions.bitflip.rngSeed = options.rngSeed;
-  pipelineOptions.bitflip.maxSteps = options.maxSteps;
-  pipelineOptions.sameSigSwap.rngSeed = options.rngSeed;
-  pipelineOptions.arithLawWalk.rngSeed = options.rngSeed;
-  pipelineOptions.arithLawWalk.maxSteps = options.maxSteps;
-  mlir::mutator::buildMutationPipeline(pm, pipelineOptions);
+  buildPipeline(pm, options);
   if (failed(pm.run(&body.front())))
     return mlir::failure();
 
@@ -80,3 +75,11 @@ mlir::mutator::mutate(llvm::StringRef input, const MutateOptions &options) {
   body.front().print(os);
   return out;
 }
+
+// One explicit instantiation per supported input root.
+template llvm::FailureOr<std::string> runMutation<::mlir::ModuleOp>(
+    llvm::StringRef input, const MutateOptions &options,
+    llvm::function_ref<void(mlir::OpPassManager &, const MutateOptions &)>
+        buildPipeline);
+
+} // namespace mlir::mutator

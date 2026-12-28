@@ -1,5 +1,5 @@
-// RUN: mutator-opt --pass-pipeline 'builtin.module(mutator-bitflip{rng-seed=42 max-steps=2})' %s > %t.a 2>/dev/null
-// RUN: mutator-opt --pass-pipeline 'builtin.module(mutator-bitflip{rng-seed=42 max-steps=2})' %s > %t.b 2>/dev/null
+// RUN: mutator-mlir --pass-pipeline 'builtin.module(mutator-bitflip{rng-seed=42 max-steps=2})' %s > %t.a 2>/dev/null
+// RUN: mutator-mlir --pass-pipeline 'builtin.module(mutator-bitflip{rng-seed=42 max-steps=2})' %s > %t.b 2>/dev/null
 // RUN: diff %t.a %t.b
 
 module {

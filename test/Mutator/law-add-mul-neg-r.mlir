@@ -1,4 +1,4 @@
-// RUN: mutator-opt --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=4})' %s | FileCheck %s
+// RUN: mutator-mlir --pass-pipeline 'builtin.module(mutator-arith-law-walk{rng-seed=4})' %s | FileCheck %s
 
 module {
   func.func @f(%arg0: i32, %arg1: i32) -> i32 {

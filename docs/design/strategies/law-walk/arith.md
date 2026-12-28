@@ -128,7 +128,7 @@ Per step:
 
 - **lit** (`test/Mutator/arith-law-*.mlir`) — one single-candidate
   fixture per law (18 total; no seed dependence), driven with
-  `RUN: mutator-opt --pass-pipeline
+  `RUN: mutator-mlir --pass-pipeline
   'builtin.module(mutator-arith-law-walk{rng-seed=42})' %s | FileCheck %s`;
   one multi-candidate determinism case running the same command twice
   into `%t.a`/`%t.b` and diffing (the `mutate-transform.mlir` pattern);
@@ -147,7 +147,7 @@ Per step:
 | Pass declaration | `include/Strategies/Passes.td` (new `MutatorArithLawWalkPass`) |
 | Pass implementation | `lib/Strategies/LawWalk/ArithLawWalk.cpp` (new; the `LawWalk/` directory hosts the engine loop and per-dialect law tables) |
 | Build wiring | `lib/Strategies/CMakeLists.txt` (`target_sources(MutatorCore ...)`) |
-| CLI registration | `tools/mutator-opt/mutator-opt.cpp` (`registerMutatorArithLawWalkPass()` beside the existing two) |
+| CLI registration | `tools/mutator-mlir/mutator-mlir.cpp` (`registerMutatorArithLawWalkPass()` beside the existing two) |
 | `--mutate` adapter | `include/Strategies/Pipelines.h`, `lib/Strategies/Pipelines.cpp`: options struct plus an enable flag, **default off** — the adapter keeps its current behavior; the pass runs standalone via `-p`/`--pass-pipeline` through `MlirOptMain` |
 | lit fixtures | `test/Mutator/arith-law-*.mlir` |
 | gtest | `unittests/ArithLawWalkTest.cpp` + `unittests/CMakeLists.txt` |

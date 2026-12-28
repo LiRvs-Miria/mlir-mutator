@@ -1,4 +1,4 @@
-// RUN: mutator-opt --mutate --mutation-rng-seed=0 %s | FileCheck %s
+// RUN: mutator-mlir --mutate --mutation-rng-seed=0 %s | FileCheck %s
 
 // CHECK: func.func @f() -> tensor<3xi32> {
 // CHECK-NOT: dense<[1, 2, 3]> : tensor<3xi32>

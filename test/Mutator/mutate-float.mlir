@@ -1,4 +1,4 @@
-// RUN: mutator-opt --mutate --mutation-rng-seed=0 %s | FileCheck %s
+// RUN: mutator-mlir --mutate --mutation-rng-seed=0 %s | FileCheck %s
 
 // CHECK: func.func @f() {
 // CHECK-NOT: arith.constant 1.000000e+00 : f32
