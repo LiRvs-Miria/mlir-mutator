@@ -37,4 +37,36 @@ def Mutate_EntryType : Mutate_Type<"Entry", "entry"> {
   let assemblyFormat = "";
 }
 
+def Mutate_OpType : Mutate_Type<"Op", "op"> {
+  let summary = "a symbolic handle to one operation";
+  let description = [{
+    A handle to one operation inside an entry's module body. The handle
+    stays symbolic in the plan IR: verification does not resolve it,
+    and the implementation pass resolves it deterministically from the
+    defining chain (walk-order index). The type carries no payload.
+  }];
+  let assemblyFormat = "";
+}
+
+def Mutate_OpListType : Mutate_Type<"OpList", "op_list"> {
+  let summary = "the candidate operation list of a mutation plan";
+  let description = [{
+    The ordered candidate list over an entry's operations, produced by
+    `mutate.randomize` and consumed by `mutate.front`; the list order is
+    the selection order. The type carries no payload.
+  }];
+  let assemblyFormat = "";
+}
+
+def Mutate_ResultType : Mutate_Type<"Result", "result"> {
+  let summary = "the outcome of one mutation plan";
+  let description = [{
+    Carries the mutated module content, or is empty when the plan
+    commits nothing (predicate failure, hash equality). It lowers to
+    the `LLVMFuzzerCustomMutator` `out` buffer: the hook rejects an
+    empty result without writing. The type carries no payload.
+  }];
+  let assemblyFormat = "";
+}
+
 #endif // MUTATE_TYPES

@@ -12,6 +12,7 @@
 include "Dialect/Mutate/MutateDialect.td"
 include "Dialect/Mutate/MutateTypes.td"
 include "mlir/Interfaces/SideEffectInterfaces.td"
+include "mlir/IR/CommonAttrConstraints.td"
 
 //===----------------------------------------------------------------------===//
 // Base mutate operation definition.
@@ -23,6 +24,25 @@ class Mutate_Op<string mnemonic, list<Trait> traits = []> :
 //===----------------------------------------------------------------------===//
 // Mutate op definitions.
 //===----------------------------------------------------------------------===//
+
+def Mutate_ModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArguments,
+                                           NoTerminator]> {
+  let summary = "outer container of one mutation plan";
+  let description = [{
+    Wraps one whole mutation plan: a seeded, declarative pipeline over
+    entries. The `rng_seed` attribute seeds every stochastic choice of
+    the plan (`mutate.randomize`); the same plan and seed resolve to the
+    same outcome.
+
+    The op is a declaration: it does not perform the mutation itself;
+    the implementation pass interprets the region.
+  }];
+
+  let arguments = (ins ConfinedAttr<I64Attr, [IntNonNegative]>:$rng_seed);
+  let regions = (region SizedRegion<1>:$body);
+
+  let assemblyFormat = "`rng_seed` `=` $rng_seed $body attr-dict";
+}
 
 def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator]> {
   let summary = "an entry holding one fuzzing input module";
