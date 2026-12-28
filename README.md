@@ -55,7 +55,7 @@ module {
 ```mlir
 module {
   func.func @f() {
-    %cst = arith.constant 1.00097656 : f32
+    %cst = arith.constant 1.00000381 : f32
     return
   }
 }

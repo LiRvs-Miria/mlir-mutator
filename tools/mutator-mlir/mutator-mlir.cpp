@@ -7,10 +7,11 @@
 //===----------------------------------------------------------------------===//
 
 #include "Dialect/Mutate/MutateDialect.h"
+#include "Dialect/Strategy/StrategyDialect.h"
 #include "Mutator/Mutate.h"
 #include "Mutator/MutationDriverMain.h"
 #include "Mutator/MutationRegistry.h"
-#include "Strategies/Passes.h"
+#include "Passes/Passes.h"
 
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/InitAllDialects.h"
@@ -25,14 +26,15 @@ int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
   // mutate() builds passes directly; these registrations serve the CLI names.
   mlir::registerAllPasses();
-  mlir::mutator::registerMutatorBitflipPass();
   mlir::mutator::registerMutatorSameSigSwapPass();
   mlir::mutator::registerMutatorArithLawWalkPass();
+  mlir::mutator::registerMutateImplementPass();
 
   // Driver registry for parsing inputs and -p pipelines.
   mlir::DialectRegistry registry;
   mlir::registerAllDialects(registry);
   registry.insert<mlir::mutator::MutateDialect>();
+  registry.insert<mlir::mutator::StrategyDialect>();
 
   // Driver-owned options must register before command-line parsing.
   mlir::mutator::enableStatsPrinting(mlir::mutator::mutatorDriverOptions());

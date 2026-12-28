@@ -1,4 +1,4 @@
-//===- BitflipUtils.h - Bitflip strategy flip helpers ---------*- C++ -*-===//
+//===- FlipUtils.h - Flip helpers ---------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MUTATOR_STRATEGIES_BITFLIPUTILS_H
-#define MUTATOR_STRATEGIES_BITFLIPUTILS_H
+#ifndef MUTATOR_FLIPUTILS_H
+#define MUTATOR_FLIPUTILS_H
 
 #include "mlir/IR/Attributes.h"
 
@@ -21,4 +21,4 @@ Attribute flipAttribute(Attribute attr, std::mt19937 &rng);
 
 } // namespace mlir::mutator
 
-#endif // MUTATOR_STRATEGIES_BITFLIPUTILS_H
+#endif // MUTATOR_FLIPUTILS_H

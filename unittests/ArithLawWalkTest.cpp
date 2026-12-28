@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Strategies/Passes.h"
+#include "Passes/Passes.h"
 
 #include "gtest/gtest.h"
 

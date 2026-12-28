@@ -9,6 +9,7 @@
 
 #include "Mutator/MutationRegistry.h"
 #include "Dialect/Mutate/MutateDialect.h"
+#include "Dialect/Strategy/StrategyDialect.h"
 
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/IR/MLIRContext.h"
@@ -34,6 +35,7 @@ MLIRContext &mutationContext() {
     DialectRegistry registry;
     registerAllDialects(registry);
     registry.insert<MutateDialect>();
+    registry.insert<StrategyDialect>();
     auto ctx = std::make_unique<MLIRContext>(registry);
     ctx->disableMultithreading();
     ctx->getDiagEngine().registerHandler([](Diagnostic &) {});

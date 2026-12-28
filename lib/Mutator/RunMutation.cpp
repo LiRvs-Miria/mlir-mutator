@@ -59,21 +59,44 @@ llvm::FailureOr<std::string> runMutation(
   std::string hash = llvm::toHex(sha.final());
   OpBuilder builder(&context);
 
-  OwningOpRef<EntryOp> entry =
-      EntryOp::create(builder, root->getLoc(), EntryType::get(&context),
-                      builder.getStringAttr(hash));
-  Block &body = entry->getBody().emplaceBlock();
-  OpBuilder::atBlockEnd(&body).clone(*root->getOperation());
+  // Standard flow: the input becomes a plan over one entry; the entry is
+  // the working copy and is never re-parsed (value semantics: the plan
+  // mutates the copy, the original input string is untouched).
+  OwningOpRef<PlanModuleOp> planOwner = PlanModuleOp::create(
+      builder, root->getLoc(), static_cast<int64_t>(options.rngSeed));
+  PlanModuleOp plan = planOwner.get();
+  Block &planBlock = plan.getBody().emplaceBlock();
+  OpBuilder planBuilder = OpBuilder::atBlockEnd(&planBlock);
+  auto entry =
+      EntryOp::create(planBuilder, root->getLoc(), EntryType::get(&context),
+                      planBuilder.getStringAttr(hash));
+  Block &entryBody = entry.getBody().emplaceBlock();
+  OpBuilder::atBlockEnd(&entryBody).clone(*root->getOperation());
 
-  PassManager pm(&context, RootOpTy::getOperationName());
+  // Scaffold chain, all strategy-agnostic: implementation schedules
+  // the slot and executes the chain.
+  Location loc = root->getLoc();
+  auto randomize = RandomizeOp::create(
+      planBuilder, loc, OpListType::get(&context), entry.getResult());
+  auto front = FrontOp::create(planBuilder, loc, OpType::get(&context),
+                               randomize.getOpList());
+  auto schedule = ScheduleOp::create(planBuilder, loc, OpType::get(&context),
+                                     front.getResult());
+  auto rewrite = RewriteOp::create(planBuilder, loc, EntryType::get(&context),
+                                   schedule.getResult(), entry.getResult());
+  CheckMutatedOp::create(planBuilder, loc, ResultType::get(&context),
+                         rewrite.getResult(), entry.getResult());
+
+  PassManager pm(&context, PlanModuleOp::getOperationName());
   pm.addInstrumentation(std::make_unique<MutationStatsInstrumentation>());
   buildPipeline(pm, options);
-  if (failed(pm.run(&body.front())))
+  if (failed(pm.run(plan.getOperation())))
     return mlir::failure();
 
+  // The mutated root is the entry payload.
   std::string out;
   llvm::raw_string_ostream os(out);
-  body.front().print(os);
+  entry.getBody().front().front().print(os);
   return out;
 }
 

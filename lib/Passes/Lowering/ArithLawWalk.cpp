@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Strategies/Passes.h"
+#include "Passes/Passes.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/Matchers.h"
@@ -20,7 +20,7 @@
 namespace mlir::mutator {
 
 #define GEN_PASS_DEF_MUTATORARITHLAWWALKPASS
-#include "Strategies/Passes.h.inc"
+#include "Passes/Passes.h.inc"
 
 namespace {
 

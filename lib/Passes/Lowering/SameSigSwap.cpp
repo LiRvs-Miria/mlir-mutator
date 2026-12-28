@@ -6,14 +6,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Strategies/Passes.h"
+#include "Passes/Passes.h"
 
 #include <random>
 
 namespace mlir::mutator {
 
 #define GEN_PASS_DEF_MUTATORSAMESIGSWAPPASS
-#include "Strategies/Passes.h.inc"
+#include "Passes/Passes.h.inc"
 
 struct MutatorSameSigSwapPass
     : impl::MutatorSameSigSwapPassBase<MutatorSameSigSwapPass> {

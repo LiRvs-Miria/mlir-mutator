@@ -9,14 +9,13 @@
 #ifndef MUTATOR_STRATEGIES_PIPELINES_H
 #define MUTATOR_STRATEGIES_PIPELINES_H
 
-#include "Strategies/Passes.h"
+#include "Passes/Passes.h"
 
 #include "mlir/Pass/PassManager.h"
 
 namespace mlir::mutator {
 
 struct MutationPipelineOptions {
-  MutatorBitflipPassOptions bitflip;
   bool enableBitflip = true;
   MutatorSameSigSwapPassOptions sameSigSwap;
   bool enableSameSigSwap = true;

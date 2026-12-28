@@ -68,34 +68,18 @@ def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator]> {
   let hasVerifier = 1;
 }
 
-def Mutate_BitflipOp : Mutate_Op<"bitflip", [Pure]> {
-  let summary = "declare a bitflip mutation of the selected operation";
+def Mutate_ScheduleOp : Mutate_Op<"schedule", [Pure]> {
+  let summary = "generic strategy scheduling slot of the plan chain";
   let description = [{
-    Declares that one flippable value attribute of the target operation
-    gets one seeded flip. The op does not resolve the target and does
-    not perform the flip.
-
-    Applicability is the execution predicate owned by this op:
-    `BitflipOp::matches` is the pre-predicate (ConstantLike target,
-    flippable value attribute present as an attribute of the op); the
-    implementation pass applies the drawn flip through
-    `BitflipOp::applyFlip`, the post-predicate that re-checks the op
-    invariants and restores the original value when they no longer
-    hold.
+    Marks where the target operation gets handed to a strategy. The
+    implementation pass rewrites this op into a concrete action op from
+    the strategy dialect (currently hardcoded to `strategy.bitflip`);
+    feedback-driven scheduling later makes that choice ahead of the
+    implementation pass.
   }];
 
   let arguments = (ins Mutate_OpType:$op);
   let results = (outs Mutate_OpType:$result);
-
-  let extraClassDeclaration = [{
-    /// Whether the flip can apply to `op` (the pre-predicate).
-    static bool matches(Operation *op);
-
-    /// Set `name` to `flipped`, restoring `original` if the op
-    /// invariants then fail (the post-predicate).
-    static bool applyFlip(Operation *op, StringAttr name,
-                          Attribute original, Attribute flipped);
-  }];
 
   let assemblyFormat = "$op attr-dict `:` type($result)";
 }

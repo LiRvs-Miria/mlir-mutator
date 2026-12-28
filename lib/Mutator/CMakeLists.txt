@@ -10,4 +10,5 @@ target_link_libraries(MutatorCore PUBLIC
   MLIRRegisterAllDialects
   MLIRSupport
   MutatorMutateDialect
+  MutatorStrategyDialect
 )

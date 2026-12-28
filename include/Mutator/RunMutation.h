@@ -38,8 +38,9 @@ using BuildPipelineFn =
     llvm::function_ref<void(mlir::OpPassManager &, const MutateOptions &)>;
 
 /// Parses the input as `RootOpTy` (with verification), wraps the root in
-/// `mutate.entry`, runs the bound pipeline over it, and returns the printed
-/// root. Not safe for concurrent use; see the ownership contract in
+/// a `mutate.module` plan over one `mutate.entry`, runs the bound
+/// pipeline over the plan, and returns the printed root. Not safe for
+/// concurrent use; see the ownership contract in
 /// Mutator/MutationRegistry.h. Returns failure when the input does not
 /// parse.
 template <typename RootOpTy>

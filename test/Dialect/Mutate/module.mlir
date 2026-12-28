@@ -18,8 +18,13 @@ mutate.module rng_seed = 0 {
   %1 = mutate.randomize %0 : !mutate.op_list
   // CHECK: %{{.+}} = mutate.front %{{.+}} : !mutate.op
   %2 = mutate.front %1 : !mutate.op
-  // CHECK: %{{.+}} = mutate.bitflip %{{.+}} : !mutate.op
-  %3 = mutate.bitflip %2 : !mutate.op
+  // CHECK: %{{.+}} = strategy.bitflip %{{.+}} : !mutate.op {
+  %3 = strategy.bitflip %2 : !mutate.op {
+    %a = strategy.get_attribute %2 : !strategy.attr
+    strategy.change_attribute %2, %a
+  }
+  // CHECK: strategy.get_attribute %{{.+}} : !strategy.attr
+  // CHECK: strategy.change_attribute %{{.+}}, %{{.+}}
   // CHECK: %{{.+}} = mutate.rewrite %{{.+}}, %{{.+}} : !mutate.entry
   %4 = mutate.rewrite %3, %0 : !mutate.entry
   // CHECK: %{{.+}} = mutate.check_mutated %{{.+}}, %{{.+}} : !mutate.result

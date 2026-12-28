@@ -1,5 +1,7 @@
-// RUN: mutator-mlir --pass-pipeline 'builtin.module(mutator-bitflip{rng-seed=42 max-steps=2})' %s > %t.a 2>/dev/null
-// RUN: mutator-mlir --pass-pipeline 'builtin.module(mutator-bitflip{rng-seed=42 max-steps=2})' %s > %t.b 2>/dev/null
+// The standard flow (--mutate) is deterministic: same input and seed give
+// byte-identical output across runs.
+// RUN: mutator-mlir --mutate --mutation-rng-seed=42 %s > %t.a 2>/dev/null
+// RUN: mutator-mlir --mutate --mutation-rng-seed=42 %s > %t.b 2>/dev/null
 // RUN: diff %t.a %t.b
 
 module {
@@ -11,7 +13,3 @@ module {
     return %0 : i32
   }
 }
-
-// Three candidates enter the pool, budget two; the seeded draws must pick
-// the same candidates and bits on both runs, so the outputs are
-// byte-identical (the mutate-transform.mlir determinism pattern).

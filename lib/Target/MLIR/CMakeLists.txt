@@ -1,4 +1,4 @@
-# The MLIR target compiles into MutatorCore, following the Strategies
+# The MLIR target compiles into MutatorCore, following the shared-engine
 # pattern: the target body ships with the shared engine library.
 target_sources(MutatorCore PRIVATE Mutate.cpp)
 
