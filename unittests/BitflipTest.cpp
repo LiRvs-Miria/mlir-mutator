@@ -83,13 +83,16 @@ OwningOpRef<ModuleOp> runBitflipPass(llvm::StringRef body) {
       R"mlir(
     } : !mutate.entry
     %1 = mutate.randomize %0 : !mutate.op_list
-    %2 = mutate.front %1 : !mutate.op
-    %3 = strategy.bitflip %2 : !mutate.op {
-      %a = strategy.get_attribute %2 : !strategy.attr
-      strategy.change_attribute %2, %a
+    %2 = mutate.max_steps : i64
+    %3 = mutate.for_each %1, %2 : !mutate.op_list {
+    ^bb0(%t: !mutate.op):
+      %4 = strategy.bitflip %t : !mutate.op {
+        %a = strategy.get_attribute %t : !strategy.attr
+        strategy.change_attribute %t, %a
+      }
     }
-    %4 = mutate.rewrite %3, %0 : !mutate.entry
-    %5 = mutate.check_mutated %4, %0 : !mutate.result
+    %5 = mutate.rewrite %3, %0 : !mutate.entry
+    %6 = mutate.check_mutated %5, %0 : !mutate.result
   }
 }
 )mlir";

@@ -16,12 +16,8 @@ namespace mlir::mutator {
 llvm::FailureOr<std::string> mutate(llvm::StringRef input,
                                     const MutateOptions &options) {
   return runMutation<::mlir::ModuleOp>(
-      input, options, [](mlir::OpPassManager &pm, const MutateOptions &opts) {
-        MutationPipelineOptions pipelineOptions;
-        pipelineOptions.sameSigSwapSeed = opts.rngSeed;
-        pipelineOptions.arithLawWalkSeed = opts.rngSeed;
-        pipelineOptions.arithLawWalkMaxSteps = opts.maxSteps;
-        buildMutationPipeline(pm, pipelineOptions);
+      input, options, [](mlir::OpPassManager &pm, const MutateOptions &) {
+        buildMutationPipeline(pm, MutationPipelineOptions{});
       });
 }
 

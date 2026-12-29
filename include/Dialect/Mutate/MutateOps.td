@@ -38,14 +38,17 @@ def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArgume
 
     The op is a declaration: it does not perform the mutation itself;
     the scheduling pass fills the plan slot, the conversion pass fills
-    the scheduled action's primitive program, and the action's lowering
-    pass executes it.
+    the scheduled action's primitive program, and the lowering pass
+    interprets the plan, executing the actions.
   }];
 
-  let arguments = (ins ConfinedAttr<I64Attr, [IntNonNegative]>:$rng_seed);
+  let arguments = (ins ConfinedAttr<I64Attr, [IntNonNegative]>:$rng_seed,
+                       DefaultValuedAttr<ConfinedAttr<I64Attr, [IntNonNegative]>,
+                                         "1">:$max_steps);
   let regions = (region SizedRegion<1>:$body);
 
-  let assemblyFormat = "`rng_seed` `=` $rng_seed $body attr-dict";
+  let assemblyFormat =
+      "`rng_seed` `=` $rng_seed (`max_steps` `=` $max_steps^)? $body attr-dict";
 }
 
 def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator, SingleBlock]> {
@@ -102,22 +105,41 @@ def Mutate_RandomizeOp : Mutate_Op<"randomize", [Pure]> {
   let assemblyFormat = "$entry attr-dict `:` type($op_list)";
 }
 
-def Mutate_FrontOp : Mutate_Op<"front", [Pure]> {
-  let summary = "select the first candidate of the shuffled list";
+def Mutate_MaxStepsOp : Mutate_Op<"max_steps", [Pure]> {
+  let summary = "the plan's iteration budget as a value";
   let description = [{
-    Takes the head of an `!mutate.op_list` produced by
-    `mutate.randomize`; with a uniformly shuffled list this equals
-    drawing one target operation uniformly.
+    Produces the enclosing plan's iteration budget (the `max_steps`
+    attribute) as an SSA value, so that `mutate.for_each` consumes it as
+    dataflow instead of reading the attribute.
   }];
 
-  let arguments = (ins Mutate_OpListType:$list);
-  let results = (outs Mutate_OpType:$result);
+  let arguments = (ins);
+  let results = (outs I64:$steps);
 
-  let assemblyFormat = "$list attr-dict `:` type($result)";
+  let assemblyFormat = "attr-dict `:` type($steps)";
+}
+
+def Mutate_ForEachOp : Mutate_Op<"for_each", [Pure, NoTerminator, SingleBlock]> {
+  let summary = "execute the body over the first bound candidates";
+  let description = [{
+    Binds the block argument to each of the first `bound` candidates of
+    the shuffled list (uniform sampling without replacement) and executes
+    the body region per target. The body is a per-target plan fragment:
+    its slots are filled by the conversion pass and executed by the
+    lowering pass against the bound target. The result is the executed
+    target list, feeding `mutate.rewrite`.
+  }];
+
+  let arguments = (ins Mutate_OpListType:$list, I64:$bound);
+  let regions = (region SizedRegion<1>:$body);
+  let results = (outs Mutate_OpListType:$executed);
+
+  let hasVerifier = 1;
+  let assemblyFormat = "$list `,` $bound attr-dict `:` type($executed) $body";
 }
 
 def Mutate_RewriteOp : Mutate_Op<"rewrite", [Pure]> {
-  let summary = "write the mutated operation back into its entry";
+  let summary = "write the mutated operations back into their entry";
   let description = [{
     Produces the entry value holding the mutated module: a functional
     new value over the original entry. The executing pass realizes it
@@ -125,10 +147,10 @@ def Mutate_RewriteOp : Mutate_Op<"rewrite", [Pure]> {
     is the content digest of the new body.
   }];
 
-  let arguments = (ins Mutate_OpType:$op, Mutate_EntryType:$entry);
+  let arguments = (ins Mutate_OpListType:$ops, Mutate_EntryType:$entry);
   let results = (outs Mutate_EntryType:$result);
 
-  let assemblyFormat = "$op `,` $entry attr-dict `:` type($result)";
+  let assemblyFormat = "$ops `,` $entry attr-dict `:` type($result)";
 }
 
 def Mutate_CheckMutatedOp : Mutate_Op<"check_mutated", [Pure]> {

@@ -48,16 +48,10 @@ bool isFlipableAttribute(Attribute attr) {
 
 LogicalResult BitflipOp::verify() {
   // Target selection happens at execution time; the verifier can only
-  // check the handle chain shape.
-  auto front = dyn_cast_or_null<FrontOp>(getOp().getDefiningOp());
-  if (!front)
-    return emitOpError("requires a mutate.front handle");
-  auto randomize =
-      dyn_cast_or_null<RandomizeOp>(front.getList().getDefiningOp());
-  if (!randomize)
-    return front.emitOpError("requires a mutate.randomize list");
-  if (!isa_and_nonnull<EntryOp>(randomize.getEntry().getDefiningOp()))
-    return randomize.emitOpError("requires a mutate.entry value");
+  // check that the target is a for_each iteration handle.
+  auto arg = dyn_cast<BlockArgument>(getOp());
+  if (!arg || !isa_and_nonnull<ForEachOp>(arg.getOwner()->getParentOp()))
+    return emitOpError("requires a mutate.for_each iteration handle");
   return success();
 }
 

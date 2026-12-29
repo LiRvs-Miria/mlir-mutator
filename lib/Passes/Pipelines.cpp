@@ -21,9 +21,12 @@ namespace mlir::mutator {
 
 void buildMutationPipeline(OpPassManager &pm,
                            const MutationPipelineOptions &options) {
+  // Pipeline-level knobs land here as strategy stages grow; the plan's
+  // own execution parameters live in the IR attributes.
+  (void)options;
   buildTransformPipeline(pm);
   buildConversionPipeline(pm);
-  buildLoweringPipeline(pm, options);
+  buildLoweringPipeline(pm);
 }
 
 //===----------------------------------------------------------------------===//

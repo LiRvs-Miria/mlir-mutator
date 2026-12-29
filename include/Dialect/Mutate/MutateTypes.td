@@ -52,7 +52,7 @@ def Mutate_OpListType : Mutate_Type<"OpList", "op_list"> {
   let summary = "the candidate operation list of a mutation plan";
   let description = [{
     The ordered candidate list over an entry's operations, produced by
-    `mutate.randomize` and consumed by `mutate.front`; the list order is
+    `mutate.randomize` and consumed by `mutate.for_each`; the list order is
     the selection order. The type carries no payload.
   }];
   let assemblyFormat = "";

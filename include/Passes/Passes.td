@@ -11,7 +11,8 @@
 
 include "mlir/Pass/PassBase.td"
 
-def MutateImplementPass : Pass<"mutate-implement", "::mlir::mutator::PlanModuleOp"> {
+def MutateImplementPass
+    : Pass<"mutate-implement", "::mlir::mutator::PlanModuleOp"> {
   let summary = "Schedule the plan slot";
   let description = [{
     Scheduling pass over the plan: rewrites the generic `mutate.schedule`
@@ -20,8 +21,8 @@ def MutateImplementPass : Pass<"mutate-implement", "::mlir::mutator::PlanModuleO
     program is filled by the same-dialect conversion pass
     (`strategy-bitflip-convert`), and the action is executed by its
     lowering pass (`strategy-bitflip`); the plan bookkeeping ops
-    (`randomize`/`front`/`rewrite`/`check_mutated`) are resolved by the
-    executing passes.
+    (`randomize`/`max_steps`/`for_each`/`rewrite`/`check_mutated`) are
+    resolved by the executing passes.
   }];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
@@ -33,21 +34,21 @@ def StrategyBitflipConvertPass : Pass<"strategy-bitflip-convert", "::mlir::mutat
     empty body region with the action's primitive program
     (`strategy.get_attribute` + `strategy.change_attribute`). Actions
     that already carry a primitive program, e.g. from a hand-written
-    plan, pass through unchanged. Runs between `mutate-implement` and
-    `strategy-bitflip`.
-  }];
-  let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
+    plan, pass through unchanged. Runs between `mutate-implement` a nd
+    `strategy - bitflip`.
+}];
+let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
 
-def StrategyBitflipPass : Pass<"strategy-bitflip", "::mlir::mutator::PlanModuleOp"> {
+def StrategyBitflipPass
+    : Pass<"strategy-bitflip", "::mlir::mutator::PlanModuleOp"> {
   let summary = "Execute the scheduled strategy.bitflip actions";
   let description = [{
     Lowering of the `strategy.bitflip` action: the attribute operations of
     the primitive program are applied as actual attribute value changes.
     For each action in the plan, resolves the target from its handle chain
-    (`mutate.front` -> `mutate.randomize` -> `mutate.entry`: candidate
-    collection under the op-owned admission predicate, seeded shuffle,
-    head), then executes the primitive program (`strategy.get_attribute` +
+    (candidate collection under the op-owned admission predicate, seeded
+    shuffle; the `mutate.for_each` bound caps the executed targets), then executes the primitive program (`strategy.get_attribute` +
     `strategy.change_attribute`) against the target: seeded draw, one-bit
     flip, invariant re-check, restore. Runs after `strategy-bitflip-convert`.
   }];

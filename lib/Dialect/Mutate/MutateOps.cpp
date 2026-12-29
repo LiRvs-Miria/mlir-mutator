@@ -35,4 +35,13 @@ namespace mlir::mutator {
   return ::mlir::success();
 }
 
+/// The body binds one iteration handle per target.
+::mlir::LogicalResult ForEachOp::verify() {
+  Block &body = getBody().front();
+  if (body.getNumArguments() != 1 ||
+      !::mlir::isa<OpType>(body.getArgument(0).getType()))
+    return emitOpError("expects the region argument to be a mutate.op handle");
+  return ::mlir::success();
+}
+
 } // namespace mlir::mutator

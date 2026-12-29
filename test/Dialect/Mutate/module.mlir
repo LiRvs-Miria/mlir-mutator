@@ -16,18 +16,23 @@ mutate.module rng_seed = 0 {
   // CHECK: } : !mutate.entry
   // CHECK: %{{.+}} = mutate.randomize %{{.+}} : !mutate.op_list
   %1 = mutate.randomize %0 : !mutate.op_list
-  // CHECK: %{{.+}} = mutate.front %{{.+}} : !mutate.op
-  %2 = mutate.front %1 : !mutate.op
-  // CHECK: %{{.+}} = strategy.bitflip %{{.+}} : !mutate.op {
-  %3 = strategy.bitflip %2 : !mutate.op {
-    %a = strategy.get_attribute %2 : !strategy.attr
-    strategy.change_attribute %2, %a
+  // CHECK: %{{.+}} = mutate.max_steps : i64
+  %2 = mutate.max_steps : i64
+  // CHECK: %{{.+}} = mutate.for_each %{{.+}}, %{{.+}} : !mutate.op_list {
+  %3 = mutate.for_each %1, %2 : !mutate.op_list {
+    // CHECK: ^bb0(%{{.+}}: !mutate.op):
+    ^bb0(%t: !mutate.op):
+    // CHECK: %{{.+}} = strategy.bitflip %{{.+}} : !mutate.op {
+    %4 = strategy.bitflip %t : !mutate.op {
+      %a = strategy.get_attribute %t : !strategy.attr
+      strategy.change_attribute %t, %a
+    }
+    // CHECK: strategy.get_attribute %{{.+}} : !strategy.attr
+    // CHECK: strategy.change_attribute %{{.+}}, %{{.+}}
   }
-  // CHECK: strategy.get_attribute %{{.+}} : !strategy.attr
-  // CHECK: strategy.change_attribute %{{.+}}, %{{.+}}
   // CHECK: %{{.+}} = mutate.rewrite %{{.+}}, %{{.+}} : !mutate.entry
-  %4 = mutate.rewrite %3, %0 : !mutate.entry
+  %5 = mutate.rewrite %3, %0 : !mutate.entry
   // CHECK: %{{.+}} = mutate.check_mutated %{{.+}}, %{{.+}} : !mutate.result
-  %5 = mutate.check_mutated %4, %0 : !mutate.result
+  %6 = mutate.check_mutated %5, %0 : !mutate.result
 }
 // CHECK: }

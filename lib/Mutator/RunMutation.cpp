@@ -63,7 +63,8 @@ llvm::FailureOr<std::string> runMutation(
   // the working copy and is never re-parsed (value semantics: the plan
   // mutates the copy, the original input string is untouched).
   OwningOpRef<PlanModuleOp> planOwner = PlanModuleOp::create(
-      builder, root->getLoc(), static_cast<int64_t>(options.rngSeed));
+      builder, root->getLoc(), static_cast<int64_t>(options.rngSeed),
+      static_cast<int64_t>(options.maxSteps));
   PlanModuleOp plan = planOwner.get();
   Block &planBlock = plan.getBody().emplaceBlock();
   OpBuilder planBuilder = OpBuilder::atBlockEnd(&planBlock);
@@ -73,17 +74,24 @@ llvm::FailureOr<std::string> runMutation(
   Block &entryBody = entry.getBody().emplaceBlock();
   OpBuilder::atBlockEnd(&entryBody).clone(*root->getOperation());
 
-  // Scaffold chain, all strategy-agnostic: implementation schedules
-  // the slot and executes the chain.
+  // Scaffold chain, all strategy-agnostic: implementation schedules the
+  // slots, conversion fills the action programs, lowering interprets the
+  // plan per candidate under the budget.
   Location loc = root->getLoc();
   auto randomize = RandomizeOp::create(
       planBuilder, loc, OpListType::get(&context), entry.getResult());
-  auto front = FrontOp::create(planBuilder, loc, OpType::get(&context),
-                               randomize.getOpList());
-  auto schedule = ScheduleOp::create(planBuilder, loc, OpType::get(&context),
-                                     front.getResult());
+  auto maxSteps = MaxStepsOp::create(planBuilder, loc, builder.getI64Type());
+  auto forEach = ForEachOp::create(planBuilder, loc, OpListType::get(&context),
+                                   randomize.getOpList(), maxSteps.getSteps());
+  Block &forEachBody = forEach.getBody().emplaceBlock();
+  BlockArgument target = forEachBody.addArgument(OpType::get(&context), loc);
+  // The slot lives inside the for_each body: it consumes the iteration
+  // handle, which does not dominate uses outside the region.
+  OpBuilder forEachBuilder = OpBuilder::atBlockEnd(&forEachBody);
+  auto schedule =
+      ScheduleOp::create(forEachBuilder, loc, OpType::get(&context), target);
   auto rewrite = RewriteOp::create(planBuilder, loc, EntryType::get(&context),
-                                   schedule.getResult(), entry.getResult());
+                                   forEach.getExecuted(), entry.getResult());
   CheckMutatedOp::create(planBuilder, loc, ResultType::get(&context),
                          rewrite.getResult(), entry.getResult());
 

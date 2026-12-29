@@ -14,41 +14,18 @@
 
 namespace mlir::mutator {
 
-/// Knobs of the mutation pipeline, shared by the registered `mutate-plan`
-/// pipeline and the --mutate entry.
+/// Pipeline-level options for the mutation pipeline. Currently empty:
+/// the plan's execution parameters live in the IR attributes; future
+/// pass-specific parameters register here.
 struct MutationPipelineOptions
-    : public PassPipelineOptions<MutationPipelineOptions> {
-  PassOptions::Option<bool> enableBitflip{
-      *this, "enable-bitflip", llvm::cl::desc("Run the plan pipeline"),
-      llvm::cl::init(true)};
-  PassOptions::Option<bool> enableSameSigSwap{
-      *this, "enable-same-sig-swap",
-      llvm::cl::desc("Run the legacy same-signature-swap strategy"),
-      llvm::cl::init(true)};
-  PassOptions::Option<unsigned> sameSigSwapSeed{
-      *this, "same-sig-swap-seed",
-      llvm::cl::desc("Seed for the same-signature-swap strategy"),
-      llvm::cl::init(0)};
-  PassOptions::Option<bool> enableArithLawWalk{
-      *this, "enable-arith-law-walk",
-      llvm::cl::desc("Run the legacy arith law-walk strategy"),
-      llvm::cl::init(false)};
-  PassOptions::Option<unsigned> arithLawWalkSeed{
-      *this, "arith-law-walk-seed", llvm::cl::desc("Seed for the law walk"),
-      llvm::cl::init(0)};
-  PassOptions::Option<unsigned> arithLawWalkMaxSteps{
-      *this, "arith-law-walk-max-steps",
-      llvm::cl::desc("Maximum law applications per run"), llvm::cl::init(1)};
-};
+    : public PassPipelineOptions<MutationPipelineOptions> {};
 
 void buildTransformPipeline(OpPassManager &pm);
 void buildConversionPipeline(OpPassManager &pm);
 
-/// The lowering stage over mutate.module: the legacy mixed-pipeline
-/// strategies (transition state, mutating the entry's module directly
-/// before the plan's execution) plus the action lowering.
-void buildLoweringPipeline(OpPassManager &pm,
-                           const MutationPipelineOptions &options);
+/// The lowering stage over mutate.module: interprets the plan and
+/// executes the scheduled actions as attribute value changes.
+void buildLoweringPipeline(OpPassManager &pm);
 
 /// The one mutation pipeline builder: the plan path over mutate.module;
 /// consumed by the `mutate-plan` pipeline and the --mutate entry.

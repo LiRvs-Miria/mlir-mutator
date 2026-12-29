@@ -1,7 +1,8 @@
-// The scheduling pass rewrites the generic `mutate.schedule` slot into
-// `strategy.bitflip` (hardcoded choice for now); conversion fills its
-// primitive program; the lowering executes it. One candidate and a
-// one-bit value keep the outcome seed-independent.
+// The scheduling pass rewrites the generic `mutate.schedule` slots into
+// `strategy.bitflip` (hardcoded choice for now); conversion fills their
+// primitive programs; the lowering interprets the plan and executes the
+// actions per for_each iteration. One candidate and a one-bit value keep
+// the outcome seed-independent.
 // RUN: mutator-mlir -p 'builtin.module(mutate.module(mutate-plan))' %s | FileCheck %s
 
 module {
@@ -15,14 +16,17 @@ module {
       }
     } : !mutate.entry
     %1 = mutate.randomize %0 : !mutate.op_list
-    %2 = mutate.front %1 : !mutate.op
-    %3 = mutate.schedule %2 : !mutate.op
-    %4 = mutate.rewrite %3, %0 : !mutate.entry
-    %5 = mutate.check_mutated %4, %0 : !mutate.result
+    %2 = mutate.max_steps : i64
+    %3 = mutate.for_each %1, %2 : !mutate.op_list {
+    ^bb0(%t: !mutate.op):
+      %4 = mutate.schedule %t : !mutate.op
+    }
+    %5 = mutate.rewrite %3, %0 : !mutate.entry
+    %6 = mutate.check_mutated %5, %0 : !mutate.result
   }
 }
 
 // CHECK: arith.constant false
 // CHECK: strategy.bitflip %{{.+}} : !mutate.op {
-// CHECK: %{{.+}} = strategy.get_attribute %{{.+}} : !strategy.attr
+// CHECK: strategy.get_attribute %{{.+}} : !strategy.attr
 // CHECK: strategy.change_attribute %{{.+}}, %{{.+}}

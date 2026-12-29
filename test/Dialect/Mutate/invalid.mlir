@@ -45,11 +45,14 @@ mutate.module rng_seed = 0 {
     builtin.module {}
   } : !mutate.entry
   %1 = mutate.randomize %0 : !mutate.op_list
-  %2 = mutate.front %1 : !mutate.op
-  %3 = mutate.schedule %2 : !mutate.op
-  %4 = mutate.rewrite %3, %0 : !mutate.entry
+  %2 = mutate.max_steps : i64
+  %3 = mutate.for_each %1, %2 : !mutate.op_list {
+  ^bb0(%t: !mutate.op):
+    %4 = mutate.schedule %t : !mutate.op
+  }
+  %5 = mutate.rewrite %3, %0 : !mutate.entry
   // expected-error@below {{invalid kind of type specified}}
-  %5 = mutate.check_mutated %4, %0 : !mutate.op_list
+  %6 = mutate.check_mutated %5, %0 : !mutate.op_list
 }
 
 // -----
@@ -59,9 +62,12 @@ mutate.module rng_seed = 0 {
     builtin.module {}
   } : !mutate.entry
   %1 = mutate.randomize %0 : !mutate.op_list
-  %2 = mutate.front %1 : !mutate.op
-  // expected-error@below {{invalid kind of type specified}}
-  %3 = mutate.schedule %2 : !mutate.op_list
+  %2 = mutate.max_steps : i64
+  %3 = mutate.for_each %1, %2 : !mutate.op_list {
+  ^bb0(%t: !mutate.op):
+    // expected-error@below {{invalid kind of type specified}}
+    %4 = mutate.schedule %t : !mutate.op_list
+  }
 }
 
 // -----
@@ -71,11 +77,14 @@ mutate.module rng_seed = 0 {
     builtin.module {}
   } : !mutate.entry
   %1 = mutate.randomize %0 : !mutate.op_list
-  %2 = mutate.front %1 : !mutate.op
-  // expected-error@below {{invalid kind of type specified}}
-  %3 = strategy.bitflip %2 : !mutate.op_list {
-    %a = strategy.get_attribute %2 : !strategy.attr
-    strategy.change_attribute %2, %a
+  %2 = mutate.max_steps : i64
+  %3 = mutate.for_each %1, %2 : !mutate.op_list {
+  ^bb0(%t: !mutate.op):
+    // expected-error@below {{invalid kind of type specified}}
+    %4 = strategy.bitflip %t : !mutate.op_list {
+      %a = strategy.get_attribute %t : !strategy.attr
+      strategy.change_attribute %t, %a
+    }
   }
 }
 
@@ -96,8 +105,8 @@ mutate.module rng_seed = 0 {
     builtin.module {}
   } : !mutate.entry
   %1 = mutate.randomize %0 : !mutate.op_list
-  // expected-error@below {{invalid kind of type specified}}
-  %2 = mutate.front %1 : !mutate.entry
+  // expected-error@below {{must be 64-bit signless integer, but got 'i32'}}
+  %2 = mutate.max_steps : i32
 }
 
 // -----
@@ -107,22 +116,42 @@ mutate.module rng_seed = 0 {
     builtin.module {}
   } : !mutate.entry
   %1 = mutate.randomize %0 : !mutate.op_list
-  %2 = mutate.front %1 : !mutate.op
-  %3 = mutate.schedule %2 : !mutate.op
-  // expected-error@below {{invalid kind of type specified}}
-  %4 = mutate.rewrite %3, %0 : !mutate.result
+  %2 = mutate.max_steps : i64
+  %3 = mutate.for_each %1, %2 : !mutate.op_list {
+  ^bb0(%t: !mutate.op):
+    %4 = mutate.schedule %t : !mutate.op
+  }
+  // expected-error@below {{use of undeclared SSA value name}}
+  %6 = mutate.check_mutated %5, %0 : !mutate.result
 }
 
 // -----
 
-// The bitflip handle chain must be front -> randomize -> entry.
+// The bitflip target must be the for_each iteration handle.
 mutate.module rng_seed = 0 {
   %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
     builtin.module {}
   } : !mutate.entry
   %1 = mutate.randomize %0 : !mutate.op_list
-  %2 = mutate.front %1 : !mutate.op
-  %3 = strategy.bitflip %2 : !mutate.op {}
-  // expected-error@below {{requires a mutate.front handle}}
-  %4 = strategy.bitflip %3 : !mutate.op {}
+  %2 = mutate.max_steps : i64
+  %3 = mutate.for_each %1, %2 : !mutate.op_list {
+  ^bb0(%t: !mutate.op):
+    %4 = strategy.bitflip %t : !mutate.op {}
+    // expected-error@below {{requires a mutate.for_each iteration handle}}
+    %5 = strategy.bitflip %4 : !mutate.op {}
+  }
+}
+
+// -----
+
+// The for_each region binds one iteration handle per target.
+mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  %1 = mutate.randomize %0 : !mutate.op_list
+  %2 = mutate.max_steps : i64
+  // expected-error@below {{expects the region argument to be a mutate.op handle}}
+  %3 = mutate.for_each %1, %2 : !mutate.op_list {
+  }
 }
