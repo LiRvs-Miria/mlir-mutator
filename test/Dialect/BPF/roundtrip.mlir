@@ -1,4 +1,4 @@
-// RUN: mutator-ebpf -split-input-file %s | FileCheck %s
+// RUN: mutator-ebpf-opt -split-input-file %s | FileCheck %s
 
 // CHECK-LABEL: bpf.module @prog cpu = 4 {
 // CHECK:         bpf.func @main {

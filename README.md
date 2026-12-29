@@ -49,9 +49,9 @@ module {
 ```
 
 ```sh
-./build/bin/mutator-mlir --mutate --mutation-rng-seed=2 test/Mutator/mutate-float.mlir
+./build/bin/mutator-mlir-opt --mutate --mutation-rng-seed=2 test/Mutator/mutate-float.mlir
 ```
-`mutator-mlir` prints the mutated MLIR to stdout.
+`mutator-mlir-opt` prints the mutated MLIR to stdout.
 ```mlir
 module {
   func.func @f() {
@@ -135,7 +135,7 @@ Open a new issue on the
 
 An issue description should include:
 - minimal seed `*.mlir`
-- full `mutator-mlir` invocation
+- full `mutator-mlir-opt` invocation
 - LLVM/MLIR version or commit
 
 ## License

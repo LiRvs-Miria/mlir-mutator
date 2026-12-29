@@ -76,9 +76,9 @@ mutationDriverMain(argc, argv, mutateEbpf);
 | Fuzz-input encoding | text for both targets: MLIR text, bpf assembly | one CLI/stdin flow and readable seeds; executable images go through the dialect codec (`../dialects/bpf.md`) |
 | Strategy binding | per-target pipeline builder; `MutateOptions` keeps seed and step budget | strategies are passes; the target lists the ones it enables |
 | Legality | target-relative structural validity | for `ebpf` the kernel verifier is the oracle; a gate on it would leave nothing to test |
-| Target selection, CLI | one CLI per target: `mutator-mlir`, `mutator-ebpf`; the binary name is the target selection | no dispatch flag; each tool registers only its own target |
+| Target selection, CLI | one CLI per target: `mutator-mlir-opt`, `mutator-ebpf-opt`; the binary name is the target selection | no dispatch flag; each tool registers only its own target |
 | Driver adapter code | shared `DriverAdapter` library; per-target thin `main()` | narrow tools without duplicated driver logic |
-| eBPF primary adapter | single-shot `mutator-ebpf` (lift/emit/mutate) and the batch campaign driver | the verifier oracle is out of process and cross-kernel; see §5 |
+| eBPF primary adapter | single-shot `mutator-ebpf-opt` (lift/emit/mutate) and the batch campaign driver | the verifier oracle is out of process and cross-kernel; see §5 |
 | MLIR target code | `lib/Target/MLIR/` | M1–M4 acceptance stays byte-identical |
 
 ## 4. Integration
@@ -93,8 +93,8 @@ mutationDriverMain(argc, argv, mutateEbpf);
   dialect registration, assembly decode and encode, initial pipeline);
   details in `../dialects/bpf.md`;
 - `include/Dialect/BPF/`, `lib/Dialect/BPF/`: the `bpf` dialect;
-- `tools/mutator-mlir/`: the MLIR target's CLI;
-- `tools/mutator-ebpf/`: the eBPF front end (`--lift`, `--emit`,
+- `tools/mutator-mlir-opt/`: the MLIR target's CLI;
+- `tools/mutator-ebpf-opt/`: the eBPF front end (`--lift`, `--emit`,
   `--mutate`); a thin `main()` over the shared driver adapter.
 
 ## 5. eBPF integration form
@@ -121,7 +121,7 @@ What follows for the `ebpf` target:
   verifier cannot be instrumented, and the verdict-difference oracle
   spans two kernels. The primary consumer is a campaign driver, so the
   primary form is the driver adapter, called in batch by that driver;
-  the single-shot form is the `mutator-ebpf` front end (§4); runners
+  the single-shot form is the `mutator-ebpf-opt` front end (§4); runners
   that link the target call its entry.
 - The fuzz input stays text: the `bpf` dialect assembly carries the
   program and its boundary records (`bpf.lift`, `bpf.emit`). The chain
@@ -138,17 +138,17 @@ What follows for the `ebpf` target:
 ## 7. Acceptance (E1)
 
 - Existing lit and unit tests pass unchanged.
-- `mutator-mlir`: on the existing determinism fixtures, `--mutate`
+- `mutator-mlir-opt`: on the existing determinism fixtures, `--mutate`
   output is byte-identical to the pre-refactor `mutator-opt` binary
   for the same input and seed.
 - `driver/check.py` stays green.
-- `mutator-ebpf --mutate` on a bpf seed runs the pipeline and prints a
+- `mutator-ebpf-opt --mutate` on a bpf seed runs the pipeline and prints a
   well-formed output.
 
 ## 8. Open questions
 
-- `mutator-mlir --print-mutation-registry` lists the MLIR target's op
-  names. Whether `mutator-ebpf` gets a similar listing is decided when
+- `mutator-mlir-opt --print-mutation-registry` lists the MLIR target's op
+  names. Whether `mutator-ebpf-opt` gets a similar listing is decided when
   the bpf dialect has a strategy that consumes the registry.
 - The batch shape of the driver adapter (files in a directory, a
   framed stream, or repeated file arguments) is settled when the

@@ -1,4 +1,4 @@
-// RUN: mutator-mlir %s | FileCheck %s
+// RUN: mutator-mlir-opt %s | FileCheck %s
 
 // CHECK: module {
 // CHECK:   func.func @f(%arg0: i32) -> i32 {

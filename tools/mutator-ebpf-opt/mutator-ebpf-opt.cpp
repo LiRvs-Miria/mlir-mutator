@@ -1,4 +1,5 @@
-//===- mutator-ebpf.cpp - eBPF target CLI ---------------------------------===//
+//===- mutator-ebpf-opt.cpp - eBPF target CLI
+//---------------------------------===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -19,13 +20,14 @@ int main(int argc, char **argv) {
   mlir::DialectRegistry registry;
   registry.insert<mlir::mutator::bpf::BPFDialect>();
 
-  auto helpHeader = mlir::registerCLIOptions("mutator-ebpf driver\n", registry);
+  auto helpHeader =
+      mlir::registerCLIOptions("mutator-ebpf-opt driver\n", registry);
   auto [inputFilename, outputFilename] =
       mlir::parseCLIOptions(argc, argv, helpHeader);
 
   auto buffer = llvm::MemoryBuffer::getFileOrSTDIN(inputFilename);
   if (std::error_code ec = buffer.getError()) {
-    llvm::errs() << "mutator-ebpf: cannot open " << inputFilename << ": "
+    llvm::errs() << "mutator-ebpf-opt: cannot open " << inputFilename << ": "
                  << ec.message() << "\n";
     return 1;
   }

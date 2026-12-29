@@ -10,9 +10,9 @@ set(LIBS
     MutatorMutateDialect
     MutatorStrategyDialect
   )
-add_llvm_executable(mutator-mlir mutator-mlir.cpp)
+add_llvm_executable(mutator-mlir-opt mutator-mlir-opt.cpp)
 
-llvm_update_compile_flags(mutator-mlir)
-target_link_libraries(mutator-mlir PRIVATE ${LIBS})
+llvm_update_compile_flags(mutator-mlir-opt)
+target_link_libraries(mutator-mlir-opt PRIVATE ${LIBS})
 
-mlir_check_all_link_libraries(mutator-mlir)
+mlir_check_all_link_libraries(mutator-mlir-opt)

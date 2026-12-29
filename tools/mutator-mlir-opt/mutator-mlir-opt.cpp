@@ -1,4 +1,4 @@
-//===- mutator-mlir.cpp - MLIR mutation driver CLI ----------*- C++ -*-===//
+//===- mutator-mlir-opt.cpp - MLIR mutation driver CLI ----------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
   mlir::mutator::enableStatsPrinting(mutatorDriverCategory);
 
   llvm::cl::HideUnrelatedOptions(mutatorDriverCategory);
-  llvm::cl::ParseCommandLineOptions(argc, argv, "mutator-mlir\n");
+  llvm::cl::ParseCommandLineOptions(argc, argv, "mutator-mlir-opt\n");
 
   if (PrintMutationRegistry) {
     mlir::mutator::mutationDriverPrintRegistry();
@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
   options.maxSteps = MutationMaxSteps;
 
   return mlir::mutator::mutationDriverRunMutate(
-      argc, argv, "mutator-mlir",
+      argc, argv, "mutator-mlir-opt",
       [](llvm::StringRef str, const mlir::mutator::MutateOptions &options) {
         return mlir::mutator::runMutation<mlir::ModuleOp>(
             str, options,

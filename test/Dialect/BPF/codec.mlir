@@ -1,4 +1,4 @@
-// RUN: mutator-ebpf -verify-diagnostics -split-input-file %s
+// RUN: mutator-ebpf-opt -verify-diagnostics -split-input-file %s
 
 // The emit image is a claim about the body: an image that encodes to the
 // same bytes passes the verifier. An exit is the 8 bytes 95 00 00 00 00

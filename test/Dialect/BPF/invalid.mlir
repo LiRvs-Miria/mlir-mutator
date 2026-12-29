@@ -1,4 +1,4 @@
-// RUN: mutator-ebpf -verify-diagnostics -split-input-file %s
+// RUN: mutator-ebpf-opt -verify-diagnostics -split-input-file %s
 
 // expected-error@+1 {{v0 admits a single bpf.func per module}}
 bpf.module @bad cpu = 4 {

@@ -143,7 +143,7 @@ Library, in the dialect library:
   sections out of an ELF object via `llvm::object`.
 
 No standalone conversion tool is designed at this layer beyond the
-target front end `mutator-ebpf` (`../driver/targets.md`): `--lift` and
+target front end `mutator-ebpf-opt` (`../driver/targets.md`): `--lift` and
 `--emit` expose the codec for corpus import and debugging; `--mutate`
 (default) runs lift → mutate → emit in one bytes-to-bytes pass. The
 boundary ops are the interface and a front end calls the entry
@@ -224,6 +224,6 @@ Decided when building the codec (E3):
   the kernel uapi opcode values; lift and emit entry functions build
   and verify their ops; corpus scan report committed with failure
   classes and no crashes.
-- E4: `mutator-ebpf --mutate` mutates seeds deterministically, and the
+- E4: `mutator-ebpf-opt --mutate` mutates seeds deterministically, and the
   mutated module emits to bytes without error; `--lift`/`--emit`
   round-trip byte-exactly.
