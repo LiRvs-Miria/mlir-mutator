@@ -1,4 +1,4 @@
-//===- BitflipTest.cpp - Bitflip admission and action tests -*- C++ -*-===//
+//===- BitflipTest.cpp - Bitflip admission and action tests -----*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -10,6 +10,7 @@
 #include "Dialect/Strategy/StrategyOps.h"
 #include "Mutator/MutationRegistry.h"
 #include "Passes/Passes.h"
+#include "Passes/Pipelines.h"
 
 #include "gtest/gtest.h"
 
@@ -69,7 +70,8 @@ namespace {
 
 /// Parses a plan with one pre-scheduled bitflip action over an entry
 /// holding `body`, and runs the bitflip conversion and lowering passes
-/// over it. Returns the owning module (the plan lives inside it).
+/// over it. Returns the owning module (the plan lives inside it), or an
+/// empty ref on failure.
 OwningOpRef<ModuleOp> runBitflipPass(llvm::StringRef body) {
   MLIRContext &context = mutationContext();
   // Plain concatenation: formatv would treat the MLIR braces as format
@@ -147,4 +149,104 @@ TEST(StrategyBitflipTest, NonConstantAttrsUntouched) {
     EXPECT_TRUE(isa<LLVM::AtomicOrderingAttr>(store->getAttr("ordering")));
   });
   EXPECT_TRUE(sawStore);
+}
+
+namespace {
+
+/// Parses a module containing a plan and runs the full `mutate-plan`
+/// pipeline over the plan. Returns the owning module, or an empty ref if
+/// parsing or the pipeline fails.
+OwningOpRef<ModuleOp> runMutationPlan(llvm::StringRef text) {
+  MLIRContext &context = mutationContext();
+  auto module = parseSourceString<ModuleOp>(
+      text, ParserConfig(&context, /*verifyAfterParse=*/true));
+  if (!module)
+    return OwningOpRef<ModuleOp>();
+  PlanModuleOp plan;
+  module->walk([&](PlanModuleOp found) {
+    plan = found;
+    return WalkResult::interrupt();
+  });
+  PassManager pm(&context, PlanModuleOp::getOperationName());
+  buildMutationPipeline(pm, MutationPipelineOptions{});
+  if (!plan || failed(pm.run(plan)))
+    return OwningOpRef<ModuleOp>();
+  return module;
+}
+
+bool hasConstantBool(ModuleOp module, bool expected) {
+  bool found = false;
+  module.walk([&](arith::ConstantOp cst) {
+    if (auto value = dyn_cast<BoolAttr>(cst.getValue()))
+      found |= value.getValue() == expected;
+  });
+  return found;
+}
+
+} // namespace
+
+TEST(MutatePlanPipelineTest, ExecutesPreScheduledBitflip) {
+  auto module = runMutationPlan(R"mlir(module {
+  mutate.module rng_seed = 0 {
+    %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+      builtin.module {
+        func.func @f() {
+          %c = arith.constant true
+          return
+        }
+      }
+    } : !mutate.entry
+    %1 = mutate.randomize %0 : !mutate.op_list
+    %2 = mutate.max_steps : i64
+    %3 = mutate.for_each %1, %2 : !mutate.op_list {
+    ^bb0(%t: !mutate.op):
+      %4 = strategy.bitflip %t : !mutate.op {
+        %a = strategy.get_attribute %t : !strategy.attr
+        strategy.change_attribute %t, %a
+      }
+    }
+    %5 = mutate.rewrite %3, %0 : !mutate.entry
+    %6 = mutate.check_mutated %5, %0 : !mutate.result
+  }
+}
+)mlir");
+  ASSERT_TRUE(module);
+  EXPECT_TRUE(hasConstantBool(*module, false));
+}
+
+TEST(MutatePlanPipelineTest, SchedulesAndExecutesBitflip) {
+  auto module = runMutationPlan(R"mlir(module {
+  mutate.module rng_seed = 0 {
+    %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+      builtin.module {
+        func.func @f() {
+          %c = arith.constant true
+          return
+        }
+      }
+    } : !mutate.entry
+    %1 = mutate.randomize %0 : !mutate.op_list
+    %2 = mutate.max_steps : i64
+    %3 = mutate.for_each %1, %2 : !mutate.op_list {
+    ^bb0(%t: !mutate.op):
+      %4 = mutate.schedule %t : !mutate.op
+    }
+    %5 = mutate.rewrite %3, %0 : !mutate.entry
+    %6 = mutate.check_mutated %5, %0 : !mutate.result
+  }
+}
+)mlir");
+  ASSERT_TRUE(module);
+  EXPECT_TRUE(hasConstantBool(*module, false));
+  bool sawBitflip = false;
+  bool sawGetAttribute = false;
+  bool sawChangeAttribute = false;
+  module->walk([&](Operation *op) {
+    sawBitflip |= isa<BitflipOp>(op);
+    sawGetAttribute |= isa<GetAttributeOp>(op);
+    sawChangeAttribute |= isa<ChangeAttributeOp>(op);
+  });
+  EXPECT_TRUE(sawBitflip);
+  EXPECT_TRUE(sawGetAttribute);
+  EXPECT_TRUE(sawChangeAttribute);
 }

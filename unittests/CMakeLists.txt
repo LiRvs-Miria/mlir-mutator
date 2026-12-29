@@ -2,6 +2,7 @@ add_executable(MutatorTests
                ArithLawWalkTest.cpp
                BPFCodecTest.cpp
                BitflipTest.cpp
+               MutateDialectTest.cpp
                MutationRegistryTest.cpp)
 target_link_libraries(MutatorTests PRIVATE
   MutatorCore

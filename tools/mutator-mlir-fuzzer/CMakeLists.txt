@@ -1,20 +1,10 @@
 set(LIBS
     LLVMFuzzerCLI
-    MLIRArithDialect
-    MLIRFuncDialect
-    MLIRRegisterAllDialects
-    MLIRIR
-    MLIROptLib
-    MLIRParser
-    MLIRRegisterAllPasses
     MLIRSupport
     MutatorMLIRLibFuzzerCustomMutator
-    MutatorMutateDialect
-    MutatorStrategyDialect
   )
 add_llvm_executable(mutator-mlir-fuzzer
-  mutator-mlir-fuzzer.cpp
-  MutationDriverMain.cpp)
+  mutator-mlir-fuzzer.cpp)
 
 llvm_update_compile_flags(mutator-mlir-fuzzer)
 target_link_libraries(mutator-mlir-fuzzer PRIVATE ${LIBS})
