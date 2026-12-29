@@ -7,16 +7,16 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mutator/MutationDriverMain.h"
+#include "Mutator/MutationRegistry.h"
 #include "Mutator/RunMutation.h"
 #include "Passes/Pipelines.h"
 
-#include "mlir/IR/DialectRegistry.h"
-#include "mlir/InitAllDialects.h"
-#include "mlir/InitAllPasses.h"
-#include "llvm/ADT/Statistic.h"
-#include "llvm/FuzzMutate/FuzzerCLI.h"
+#include "mlir/Support/FileUtilities.h"
+#include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/InitLLVM.h"
+#include "llvm/Support/MemoryBuffer.h"
+#include "llvm/Support/ToolOutputFile.h"
 
 using namespace mlir;
 
@@ -25,57 +25,80 @@ namespace {
 llvm::cl::OptionCategory &mutatorDriverCategory =
     mlir::mutator::mutatorDriverOptions();
 
-static llvm::cl::opt<unsigned> MutationRngSeed(
+llvm::cl::opt<std::string> inputFilename(llvm::cl::Positional,
+                                         llvm::cl::desc("<input file>"),
+                                         llvm::cl::init("-"),
+                                         llvm::cl::cat(mutatorDriverCategory));
+
+llvm::cl::opt<std::string> outputFilename("o",
+                                          llvm::cl::desc("Output filename"),
+                                          llvm::cl::value_desc("filename"),
+                                          llvm::cl::init("-"),
+                                          llvm::cl::cat(mutatorDriverCategory));
+
+llvm::cl::opt<unsigned> MutationRngSeed(
     "mutation-rng-seed",
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
     llvm::cl::init(0), llvm::cl::cat(mutatorDriverCategory));
 
-// Positional inputs: consumed by runFuzzerOnInputs' own scan over argv;
-// registered so that cl parsing accepts them as files, not errors.
-static llvm::cl::list<std::string>
-    MutationInputs(llvm::cl::Positional, llvm::cl::Optional,
-                   llvm::cl::desc("<input files>"));
-
-static llvm::cl::opt<unsigned> MutationMaxSteps(
+llvm::cl::opt<unsigned> MutationMaxSteps(
     "mutation-max-steps",
     llvm::cl::desc("Maximum committed edits per mutation strategy"),
     llvm::cl::init(1), llvm::cl::cat(mutatorDriverCategory));
 
-static llvm::cl::opt<bool> PrintMutationRegistry(
+llvm::cl::opt<bool> PrintMutationRegistry(
     "print-mutation-registry",
     llvm::cl::desc("Print the mutation registry, one operation name per line"),
     llvm::cl::init(false), llvm::cl::cat(mutatorDriverCategory));
 
-} // namespace
-
-int main(int argc, char **argv) {
-  llvm::InitLLVM init(argc, argv);
-  mlir::registerAllPasses();
-  mlir::mutator::registerMutatorPipelines();
-
-  mlir::mutator::enableStatsPrinting(mutatorDriverCategory);
-
-  llvm::cl::HideUnrelatedOptions(mutatorDriverCategory);
-  llvm::cl::ParseCommandLineOptions(argc, argv, "mutator-mlir-opt\n");
-
+LogicalResult runTool() {
   if (PrintMutationRegistry) {
-    mlir::mutator::mutationDriverPrintRegistry();
-    return 0;
+    for (const std::string &name : mlir::mutator::mutationRegistry())
+      llvm::outs() << name << "\n";
+    return success();
+  }
+
+  std::string errorMessage;
+  auto input = openInputFile(inputFilename, &errorMessage);
+  if (!input) {
+    llvm::errs() << errorMessage << "\n";
+    return failure();
+  }
+
+  auto output = openOutputFile(outputFilename, &errorMessage);
+  if (!output) {
+    llvm::errs() << errorMessage << "\n";
+    return failure();
   }
 
   mlir::mutator::MutateOptions options;
   options.rngSeed = MutationRngSeed;
   options.maxSteps = MutationMaxSteps;
 
-  return mlir::mutator::mutationDriverRunMutate(
-      argc, argv, "mutator-mlir-opt",
-      [](llvm::StringRef str, const mlir::mutator::MutateOptions &options) {
-        return mlir::mutator::runMutation<mlir::ModuleOp>(
-            str, options,
-            [](mlir::OpPassManager &pm, const mlir::mutator::MutateOptions &) {
-              mlir::mutator::buildMutationPipeline(
-                  pm, mlir::mutator::MutationPipelineOptions{});
-            });
-      },
-      options);
+  auto out = mlir::mutator::runMutation<mlir::ModuleOp>(
+      input->getBuffer(), options,
+      [](mlir::OpPassManager &pm, const mlir::mutator::MutateOptions &) {
+        mlir::mutator::buildMutationPipeline(
+            pm, mlir::mutator::MutationPipelineOptions{});
+      });
+  if (failed(out)) {
+    llvm::errs() << "mutator-mlir-opt: input does not parse as MLIR\n";
+    return failure();
+  }
+
+  output->os() << *out << "\n";
+  output->keep();
+  return success();
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+  llvm::InitLLVM init(argc, argv);
+  mlir::mutator::enableStatsPrinting(mutatorDriverCategory);
+
+  llvm::cl::HideUnrelatedOptions(mutatorDriverCategory);
+  llvm::cl::ParseCommandLineOptions(argc, argv, "mutator-mlir-opt\n");
+
+  return asMainReturnCode(runTool());
 }
