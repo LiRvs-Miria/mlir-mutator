@@ -9,9 +9,6 @@
 #include "Mutator/MutationDriverMain.h"
 #include "Mutator/MutationRegistry.h"
 
-#include "mlir/IR/MLIRContext.h"
-#include "mlir/Parser/Parser.h"
-
 #include "llvm/ADT/Statistic.h"
 #include "llvm/FuzzMutate/FuzzerCLI.h"
 #include "llvm/Support/CommandLine.h"
@@ -24,49 +21,18 @@ namespace {
 
 llvm::cl::OptionCategory mutatorDriverCategory("mutator options");
 
-static llvm::cl::opt<bool> PrintMutationRegistry(
-    "print-mutation-registry",
-    llvm::cl::desc("Print the mutation registry, one operation name per line"),
-    llvm::cl::init(false), llvm::cl::cat(mutatorDriverCategory));
-
-static llvm::cl::opt<unsigned> MutationRngSeed(
-    "mutation-rng-seed",
-    llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
-    llvm::cl::init(0), llvm::cl::cat(mutatorDriverCategory));
-
-// Positional inputs: consumed by runFuzzerOnInputs' own scan over argv;
-// registered so that cl parsing accepts them as files, not errors.
-static llvm::cl::list<std::string>
-    MutationInputs(llvm::cl::Positional, llvm::cl::Optional,
-                   llvm::cl::desc("<input files>"));
-
-static llvm::cl::opt<unsigned> MutationMaxSteps(
-    "mutation-max-steps",
-    llvm::cl::desc("Maximum committed edits per mutation strategy"),
-    llvm::cl::init(1), llvm::cl::cat(mutatorDriverCategory));
-
-// llvm::runFuzzerOnInputs takes a plain function pointer, so the target
-// entry and tool name ride on file-scope statics for the process lifetime.
+// llvm::runFuzzerOnInputs takes a plain function pointer, so the tool name
+// and the option values ride on file-scope statics for the process lifetime.
 StringRef gToolName;
 MutateEntry gEntry;
+MutateOptions gOptions;
 
 // The output must parse under the consumer's registry.
 int testOneMutate(const uint8_t *Data, size_t Size) {
   llvm::StringRef str(reinterpret_cast<const char *>(Data), Size);
-  MutateOptions options;
-  options.rngSeed = MutationRngSeed;
-  options.maxSteps = MutationMaxSteps;
-  auto out = gEntry(str, options);
+  auto out = gEntry(str, gOptions);
   if (llvm::failed(out)) {
     llvm::errs() << gToolName << ": input does not parse as MLIR\n";
-    return 1;
-  }
-
-  MLIRContext &context = mutationContext();
-  auto module = mlir::parseSourceString<mlir::ModuleOp>(
-      *out, mlir::ParserConfig(&context, /*verifyAfterParse=*/false));
-  if (!module) {
-    llvm::errs() << gToolName << ": mutated output does not parse\n";
     return 1;
   }
 
@@ -93,18 +59,16 @@ void enableStatsPrinting(llvm::cl::OptionCategory &cat) {
 #endif
 }
 
-bool mutationDriverPrintRegistry() {
-  if (!PrintMutationRegistry)
-    return false;
+void mutationDriverPrintRegistry() {
   for (const std::string &name : mutationRegistry())
     llvm::outs() << name << "\n";
-  return true;
 }
 
 int mutationDriverRunMutate(int argc, char **argv, llvm::StringRef toolName,
-                            MutateEntry entry) {
+                            MutateEntry entry, const MutateOptions &options) {
   gToolName = toolName;
   gEntry = entry;
+  gOptions = options;
   return llvm::runFuzzerOnInputs(argc, argv, testOneMutate);
 }
 

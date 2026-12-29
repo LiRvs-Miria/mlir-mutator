@@ -1,4 +1,4 @@
-// RUN: mutator-mlir-fuzz --mutation-rng-seed=2 --mutator-stats %s 2>&1 | FileCheck %s
+// RUN: mutator-mlir --mutation-rng-seed=2 --mutator-stats %s 2>&1 | FileCheck %s
 
 module {
   func.func @f() {

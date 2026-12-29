@@ -3,8 +3,11 @@ set(LIBS
     MLIRArithDialect
     MLIRFuncDialect
     MLIRRegisterAllDialects
+    MLIRIR
+    MLIROptLib
+    MLIRParser
     MLIRRegisterAllPasses
-    MutatorDriver
+    MLIRSupport
     MutatorMLIRLibFuzzerCustomMutator
     MutatorMutateDialect
     MutatorStrategyDialect

@@ -1,22 +1,13 @@
-//===- mutator-mlir-fuzz.cpp - Mutation driver over input files -*- C++ -*-===//
+//===- mutator-mlir-fuzz.cpp - Plan IR test shell ----------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
 //===----------------------------------------------------------------------===//
-//
-// The fuzzer-contract driver: runs the mutation adapter over plain MLIR
-// input files, the same `mutate()` entry that LLVMFuzzerCustomMutator
-// serves when linked into a fuzz target.
-//
-//===----------------------------------------------------------------------===//
-
-#include "Mutator/MutationDriverMain.h"
 
 #include "Dialect/Mutate/MutateDialect.h"
 #include "Dialect/Strategy/StrategyDialect.h"
-#include "Mutator/Mutate.h"
 #include "Mutator/MutationRegistry.h"
 #include "Passes/Passes.h"
 #include "Passes/Pipelines.h"
@@ -24,8 +15,10 @@
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/InitAllDialects.h"
 #include "mlir/InitAllPasses.h"
-#include "llvm/Support/CommandLine.h"
+#include "mlir/Tools/mlir-opt/MlirOptMain.h"
+
 #include "llvm/Support/InitLLVM.h"
+#include "llvm/Support/MemoryBuffer.h"
 
 int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
@@ -37,17 +30,17 @@ int main(int argc, char **argv) {
   registry.insert<mlir::mutator::MutateDialect>();
   registry.insert<mlir::mutator::StrategyDialect>();
 
-  // Driver-owned options must register before command-line parsing.
-  mlir::mutator::enableStatsPrinting(mlir::mutator::mutatorDriverOptions());
+  auto helpHeader = mlir::registerCLIOptions("mutator-mlir-fuzz\n", registry);
+  auto [inputFilename, outputFilename] =
+      mlir::parseCLIOptions(argc, argv, helpHeader);
 
-  // runFuzzerOnInputs does not parse options; the driver flags are parsed
-  // here, after which it walks the positional input files.
-  llvm::cl::HideUnrelatedOptions(mlir::mutator::mutatorDriverOptions());
-  llvm::cl::ParseCommandLineOptions(argc, argv, "mutator-mlir-fuzz\n");
-
-  if (mlir::mutator::mutationDriverPrintRegistry())
-    return 0;
-
-  return mlir::mutator::mutationDriverRunMutate(argc, argv, "mutator-mlir-fuzz",
-                                                mlir::mutator::mutate);
+  auto buffer = llvm::MemoryBuffer::getFileOrSTDIN(inputFilename);
+  if (std::error_code ec = buffer.getError()) {
+    llvm::errs() << "mutator-mlir-fuzz: cannot open " << inputFilename << ": "
+                 << ec.message() << "\n";
+    return 1;
+  }
+  return mlir::asMainReturnCode(
+      mlir::MlirOptMain(llvm::outs(), std::move(*buffer), registry,
+                        mlir::MlirOptMainConfig::createFromCLOptions()));
 }

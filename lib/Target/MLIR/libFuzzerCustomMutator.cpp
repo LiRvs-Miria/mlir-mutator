@@ -1,4 +1,4 @@
-//===- FuzzerCustomMutator.cpp - LLVMFuzzerCustomMutator adapter ----------===//
+//===- libFuzzerCustomMutator.cpp - libFuzzer entry ---------------------===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -6,11 +6,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Mutator/Mutate.h"
 #include "Mutator/MutationRegistry.h"
+#include "Mutator/RunMutation.h"
+#include "Passes/Pipelines.h"
 
-#include "llvm/ADT/Statistic.h"
-#include "llvm/ADT/StringRef.h"
+#include "mlir/IR/DialectRegistry.h"
+#include "llvm/FuzzMutate/FuzzerCLI.h"
 #include "llvm/Support/CommandLine.h"
 
 #include <cstddef>
@@ -53,7 +54,11 @@ extern "C" std::size_t LLVMFuzzerCustomMutator(std::uint8_t *Data,
 
   mutator::MutateOptions options;
   options.rngSeed = mutationRngSeed;
-  auto out = mutator::mutate(str, options);
+  auto out = mutator::runMutation<::mlir::ModuleOp>(
+      str, options,
+      [](mlir::OpPassManager &pm, const mutator::MutateOptions &) {
+        mutator::buildMutationPipeline(pm, mutator::MutationPipelineOptions{});
+      });
   if (failed(out))
     return 0;
   if (MaxSize < out->size())

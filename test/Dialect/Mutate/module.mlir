@@ -1,4 +1,4 @@
-// RUN: mutator-mlir %s --verify-roundtrip | FileCheck %s
+// RUN: mutator-mlir-fuzz %s --verify-roundtrip | FileCheck %s
 
 // The full plan pipeline of the design (§4.2).
 // CHECK: mutate.module rng_seed = 0 {

@@ -1,4 +1,4 @@
-// RUN: mutator-mlir -verify-diagnostics -split-input-file %s
+// RUN: mutator-mlir-fuzz -verify-diagnostics -split-input-file %s
 
 // expected-error@+1 {{expected 'rng_seed'}}
 mutate.module {

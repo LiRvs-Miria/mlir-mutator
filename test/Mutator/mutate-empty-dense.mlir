@@ -1,7 +1,7 @@
-// RUN: mutator-mlir-fuzz --mutation-rng-seed=0 %s > %t.a 2>/dev/null
-// RUN: mutator-mlir-fuzz --mutation-rng-seed=0 %s > %t.b 2>/dev/null
+// RUN: mutator-mlir --mutation-rng-seed=0 %s > %t.a 2>/dev/null
+// RUN: mutator-mlir --mutation-rng-seed=0 %s > %t.b 2>/dev/null
 // RUN: diff %t.a %t.b
-// RUN: mutator-mlir-fuzz --mutation-rng-seed=0 %s 2>&1 | FileCheck %s
+// RUN: mutator-mlir --mutation-rng-seed=0 %s 2>&1 | FileCheck %s
 
 // CHECK: arith.constant dense<> : tensor<0xi32>
 // CHECK: return

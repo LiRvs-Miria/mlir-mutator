@@ -6,6 +6,7 @@ set(LIBS
     MLIRRegisterAllDialects
     MLIRRegisterAllPasses
     MutatorCore
+    MutatorDriver
     MutatorMutateDialect
     MutatorStrategyDialect
   )

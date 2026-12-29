@@ -6,7 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 //
-// The shared driver machinery behind the per-target CLIs.
+// The shared driver machinery behind the per-target CLIs. The cl flags are
+// owned by each tool (they are that tool's dedicated options); the values
+// flow into the machinery as arguments.
 //
 //===----------------------------------------------------------------------===//
 
@@ -17,8 +19,6 @@
 
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/CommandLine.h"
-
-#include <optional>
 
 namespace mlir::mutator {
 
@@ -33,13 +33,13 @@ llvm::cl::OptionCategory &mutatorDriverOptions();
 /// aggregated line to print at process exit when the flag is set.
 void enableStatsPrinting(llvm::cl::OptionCategory &cat);
 
-/// Handles --print-mutation-registry. Returns true when the invocation
-/// is fully handled by the flag.
-bool mutationDriverPrintRegistry();
+/// Prints the mutation registry, one operation name per line.
+void mutationDriverPrintRegistry();
 
 /// Runs the entry over every input file. Returns the process exit code.
+/// The options carry the tool's flag values for the entry.
 int mutationDriverRunMutate(int argc, char **argv, llvm::StringRef toolName,
-                            MutateEntry entry);
+                            MutateEntry entry, const MutateOptions &options);
 
 } // namespace mlir::mutator
 
