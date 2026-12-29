@@ -296,3 +296,56 @@ TEST(ArithLawWalkTest, OutputRoundTrips) {
     EXPECT_TRUE(reparsed) << shape.name.str();
   }
 }
+
+// Determinism: the same input and seed produce byte-identical output.
+TEST(ArithLawWalkTest, DeterministicWithFixedSeed) {
+  MLIRContext context;
+  context.loadDialect<arith::ArithDialect>();
+  context.loadDialect<func::FuncDialect>();
+  StringRef text = lawShapes[0].module; // add-zero
+  std::string first, second;
+  for (std::string *out : {&first, &second}) {
+    auto module = parseSourceString<ModuleOp>(text, &context);
+    ASSERT_TRUE(module);
+    ASSERT_TRUE(runLawWalk(module.get(), &context));
+    llvm::raw_string_ostream os(*out);
+    module->print(os);
+  }
+  EXPECT_EQ(first, second);
+}
+
+// Statistics: attempts, hits and restores stay visible per pass.
+#if LLVM_ENABLE_STATS
+
+unsigned statValue(mlir::Pass &pass, llvm::StringRef name) {
+  for (mlir::Pass::Statistic *stat : pass.getStatistics())
+    if (llvm::StringRef(stat->getName()) == name)
+      return stat->getValue();
+  return ~0u;
+}
+
+TEST(ArithLawWalkTest, Statistics) {
+  MLIRContext context;
+  context.loadDialect<arith::ArithDialect>();
+  context.loadDialect<func::FuncDialect>();
+  auto module = parseSourceString<ModuleOp>(lawShapes[0].module, &context);
+  ASSERT_TRUE(module);
+  mlir::mutator::MutatorArithLawWalkPassOptions options;
+  options.rngSeed = 42;
+  options.maxSteps = 3;
+  PassManager pm(&context);
+  auto pass = mlir::mutator::createMutatorArithLawWalkPass(options);
+  mlir::Pass *raw = pass.get();
+  pm.addPass(std::move(pass));
+  // Statistics are class-static and shared across pass instances in the
+  // process; assert on the delta of this run, not the absolute value.
+  unsigned beforeAttempts = statValue(*raw, "num-attempts");
+  unsigned beforeHits = statValue(*raw, "num-hits");
+  unsigned beforeRestores = statValue(*raw, "num-restores");
+  ASSERT_TRUE(succeeded(pm.run(module.get())));
+  EXPECT_EQ(statValue(*raw, "num-attempts") - beforeAttempts, 3u);
+  EXPECT_EQ(statValue(*raw, "num-hits") - beforeHits, 3u);
+  EXPECT_EQ(statValue(*raw, "num-restores") - beforeRestores, 0u);
+}
+
+#endif // LLVM_ENABLE_STATS

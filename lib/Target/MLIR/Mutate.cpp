@@ -18,9 +18,9 @@ llvm::FailureOr<std::string> mutate(llvm::StringRef input,
   return runMutation<::mlir::ModuleOp>(
       input, options, [](mlir::OpPassManager &pm, const MutateOptions &opts) {
         MutationPipelineOptions pipelineOptions;
-        pipelineOptions.sameSigSwap.rngSeed = opts.rngSeed;
-        pipelineOptions.arithLawWalk.rngSeed = opts.rngSeed;
-        pipelineOptions.arithLawWalk.maxSteps = opts.maxSteps;
+        pipelineOptions.sameSigSwapSeed = opts.rngSeed;
+        pipelineOptions.arithLawWalkSeed = opts.rngSeed;
+        pipelineOptions.arithLawWalkMaxSteps = opts.maxSteps;
         buildMutationPipeline(pm, pipelineOptions);
       });
 }

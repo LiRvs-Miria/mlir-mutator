@@ -11,7 +11,7 @@
 #include "Mutator/Mutate.h"
 #include "Mutator/MutationDriverMain.h"
 #include "Mutator/MutationRegistry.h"
-#include "Passes/Passes.h"
+#include "Passes/Pipelines.h"
 
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/InitAllDialects.h"
@@ -24,13 +24,10 @@
 
 int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
-  // mutate() builds passes directly; these registrations serve the CLI names.
+  // mutate() builds passes directly; the registered `mutate-plan` pipeline
+  // is the only mutator entry in the CLI.
   mlir::registerAllPasses();
-  mlir::mutator::registerMutatorSameSigSwapPass();
-  mlir::mutator::registerMutatorArithLawWalkPass();
-  mlir::mutator::registerMutateImplementPass();
-  mlir::mutator::registerStrategyBitflipConvertPass();
-  mlir::mutator::registerStrategyBitflipPass();
+  mlir::mutator::registerMutatorPipelines();
 
   // Driver registry for parsing inputs and -p pipelines.
   mlir::DialectRegistry registry;

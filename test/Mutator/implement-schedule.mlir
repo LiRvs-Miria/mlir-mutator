@@ -2,7 +2,7 @@
 // `strategy.bitflip` (hardcoded choice for now); conversion fills its
 // primitive program; the lowering executes it. One candidate and a
 // one-bit value keep the outcome seed-independent.
-// RUN: mutator-mlir -p 'builtin.module(mutate.module(mutate-implement,strategy-bitflip-convert,strategy-bitflip))' %s | FileCheck %s
+// RUN: mutator-mlir -p 'builtin.module(mutate.module(mutate-plan))' %s | FileCheck %s
 
 module {
   mutate.module rng_seed = 0 {
