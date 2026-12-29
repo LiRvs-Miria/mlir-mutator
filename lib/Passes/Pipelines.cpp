@@ -25,10 +25,12 @@ void buildMutationPipeline(OpPassManager &pm,
     pm.addNestedPass<::mlir::ModuleOp>(
         createMutatorArithLawWalkPass(options.arithLawWalk));
 
-  // The plan path: the implementation pass schedules the slot and
-  // executes the chain; the seed comes from the plan's rng_seed attr.
-  if (options.enableBitflip)
+  // Scheduling fills the plan slot (hardcoded bitflip choice); the
+  // bitflip lowering executes the scheduled actions.
+  if (options.enableBitflip) {
     pm.addPass(createMutateImplementPass());
+    pm.addPass(createStrategyBitflipPass());
+  }
 }
 
 } // namespace mlir::mutator

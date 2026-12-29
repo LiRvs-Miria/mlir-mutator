@@ -1,8 +1,8 @@
-// The implementation pass rewrites the generic `mutate.schedule` slot
-// into `strategy.bitflip` (hardcoded choice for now) and executes the
-// chain. One candidate and a one-bit value keep the outcome
-// seed-independent.
-// RUN: mutator-mlir -p 'builtin.module(mutate.module(mutate-implement))' %s | FileCheck %s
+// The scheduling pass rewrites the generic `mutate.schedule` slot into
+// `strategy.bitflip` (hardcoded choice for now); the bitflip lowering
+// pass then executes it. One candidate and a one-bit value keep the
+// outcome seed-independent.
+// RUN: mutator-mlir -p 'builtin.module(mutate.module(mutate-implement,strategy-bitflip))' %s | FileCheck %s
 
 module {
   mutate.module rng_seed = 0 {

@@ -1,6 +1,7 @@
-// A pre-scheduled chain (the strategy op already in the slot) executes
-// the same way.
-// RUN: mutator-mlir -p 'builtin.module(mutate.module(mutate-implement))' %s | FileCheck %s
+// A pre-scheduled chain (the strategy op already in the slot) is
+// executed by the bitflip lowering pass, which resolves the target from
+// the handle chain (front -> randomize -> entry, seeded shuffle).
+// RUN: mutator-mlir -p 'builtin.module(mutate.module(strategy-bitflip))' %s | FileCheck %s
 
 module {
   mutate.module rng_seed = 0 {

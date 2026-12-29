@@ -12,15 +12,29 @@
 include "mlir/Pass/PassBase.td"
 
 def MutateImplementPass : Pass<"mutate-implement", "::mlir::mutator::PlanModuleOp"> {
-  let summary = "Schedule the plan slot and execute the chain";
+  let summary = "Schedule the plan slot";
   let description = [{
-    Implementation pass over the plan: rewrites the generic
-    `mutate.schedule` slot into the scheduled strategy action
-    (currently hardcoded to `strategy.bitflip`), then executes the
-    chain op by op (randomize -> seeded shuffle, front -> resolve
-    target, action ops -> pre-predicate, draw, flip, post-predicate,
-    rewrite -> re-digest, check_mutated -> gate the result). A failed
-    pre-predicate short-circuits the plan and yields an empty result.
+    Scheduling pass over the plan: rewrites the generic `mutate.schedule`
+    slots into the scheduled strategy action (currently hardcoded to
+    `strategy.bitflip`, declared with its primitive program). The action
+    is executed by its lowering pass (`strategy-bitflip`); the plan
+    bookkeeping ops (`randomize`/`front`/`rewrite`/`check_mutated`) are
+    resolved by the executing passes.
+  }];
+  let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
+}
+
+def StrategyBitflipPass : Pass<"strategy-bitflip", "::mlir::mutator::PlanModuleOp"> {
+  let summary = "Execute the scheduled strategy.bitflip actions";
+  let description = [{
+    Lowering of the `strategy.bitflip` action. For each action in the
+    plan, resolves the target from its handle chain (`mutate.front` ->
+    `mutate.randomize` -> `mutate.entry`: deterministic candidate
+    collection over the entry's module, seeded shuffle, head), then
+    executes the action's primitive program (`strategy.get_attribute` +
+    `strategy.change_attribute`) against the target: seeded draw,
+    one-bit flip, invariant re-check, restore. Runs after
+    `mutate-implement`.
   }];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }

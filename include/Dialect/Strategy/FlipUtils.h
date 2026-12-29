@@ -1,4 +1,4 @@
-//===- FlipUtils.h - Flip helpers ---------*- C++ -*-===//
+//===- FlipUtils.h - Flip helpers ---------------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -15,8 +15,10 @@
 
 namespace mlir::mutator {
 
-/// Draw one seeded flip of `attr`; null when the kind admits no flip
-/// (applicability itself is the dialect-side pre-predicate).
+/// Whether flipAttribute can mutate this attribute at all.
+bool isFlipableAttribute(Attribute attr);
+
+/// Draw one seeded flip of `attr`; null when the kind admits no flip.
 Attribute flipAttribute(Attribute attr, std::mt19937 &rng);
 
 } // namespace mlir::mutator

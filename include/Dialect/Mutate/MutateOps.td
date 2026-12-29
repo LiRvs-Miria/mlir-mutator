@@ -37,7 +37,8 @@ def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArgume
     same outcome.
 
     The op is a declaration: it does not perform the mutation itself;
-    the implementation pass interprets the region.
+    the scheduling pass fills the plan slot, and the lowering pass of
+    the scheduled action executes it.
   }];
 
   let arguments = (ins ConfinedAttr<I64Attr, [IntNonNegative]>:$rng_seed);
@@ -72,10 +73,11 @@ def Mutate_ScheduleOp : Mutate_Op<"schedule", [Pure]> {
   let summary = "generic strategy scheduling slot of the plan chain";
   let description = [{
     Marks where the target operation gets handed to a strategy. The
-    implementation pass rewrites this op into a concrete action op from
-    the strategy dialect (currently hardcoded to `strategy.bitflip`);
-    feedback-driven scheduling later makes that choice ahead of the
-    implementation pass.
+    scheduling pass (`mutate-implement`) rewrites this op into a concrete
+    action op from the strategy dialect (currently hardcoded to
+    `strategy.bitflip`); the action's lowering pass executes it.
+    Feedback-driven scheduling later makes that choice ahead of the
+    scheduling pass.
   }];
 
   let arguments = (ins Mutate_OpType:$op);
@@ -88,8 +90,8 @@ def Mutate_RandomizeOp : Mutate_Op<"randomize", [Pure]> {
   let summary = "shuffle the entry's candidate operations";
   let description = [{
     Declares the uniform randomization over the candidate operations of
-    an entry; the implementation pass resolves it to a seeded shuffle.
-    The list order is the selection order.
+    an entry; the consuming action lowering resolves it to a seeded
+    shuffle under the plan seed. The list order is the selection order.
   }];
 
   let arguments = (ins Mutate_EntryType:$entry);
@@ -116,9 +118,9 @@ def Mutate_RewriteOp : Mutate_Op<"rewrite", [Pure]> {
   let summary = "write the mutated operation back into its entry";
   let description = [{
     Produces the entry value holding the mutated module: a functional
-    new value over the original entry. The implementation realizes it
-    as an in-place update of the interpreter's working copy; the new
-    entry's `hash` is the content digest of the new body.
+    new value over the original entry. The executing pass realizes it
+    as an in-place update of the working copy; the new entry's `hash`
+    is the content digest of the new body.
   }];
 
   let arguments = (ins Mutate_OpType:$op, Mutate_EntryType:$entry);
