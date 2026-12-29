@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Mutator/MutationDriverMain.h"
+#include "MutationDriverMain.h"
 #include "Mutator/MutationRegistry.h"
 
 #include "llvm/ADT/Statistic.h"
