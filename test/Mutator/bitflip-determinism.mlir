@@ -1,7 +1,7 @@
 // The standard flow (--mutate) is deterministic: same input and seed give
 // byte-identical output across runs.
-// RUN: mutator-mlir --mutate --mutation-rng-seed=42 %s > %t.a 2>/dev/null
-// RUN: mutator-mlir --mutate --mutation-rng-seed=42 %s > %t.b 2>/dev/null
+// RUN: mutator-mlir-fuzz --mutation-rng-seed=42 %s > %t.a 2>/dev/null
+// RUN: mutator-mlir-fuzz --mutation-rng-seed=42 %s > %t.b 2>/dev/null
 // RUN: diff %t.a %t.b
 
 module {

@@ -1,7 +1,10 @@
 add_library(MutatorCore STATIC
-  MutationDriverMain.cpp
   MutationRegistry.cpp
   RunMutation.cpp)
+add_library(MutatorDriver STATIC
+  MutationDriverMain.cpp)
+target_link_libraries(MutatorDriver PUBLIC MutatorCore)
+
 target_link_libraries(MutatorCore PUBLIC
   LLVMFuzzerCLI
   MLIRArithDialect

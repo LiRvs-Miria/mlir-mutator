@@ -8,9 +8,7 @@
 
 #include "Dialect/Mutate/MutateDialect.h"
 #include "Dialect/Strategy/StrategyDialect.h"
-#include "Mutator/Mutate.h"
-#include "Mutator/MutationDriverMain.h"
-#include "Mutator/MutationRegistry.h"
+#include "Passes/Passes.h"
 #include "Passes/Pipelines.h"
 
 #include "mlir/IR/DialectRegistry.h"
@@ -18,39 +16,23 @@
 #include "mlir/InitAllPasses.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 
-#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/InitLLVM.h"
 #include "llvm/Support/MemoryBuffer.h"
 
 int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
-  // mutate() builds passes directly; the registered `mutate-plan` pipeline
-  // is the only mutator entry in the CLI.
   mlir::registerAllPasses();
   mlir::mutator::registerMutatorPipelines();
 
-  // Driver registry for parsing inputs and -p pipelines.
   mlir::DialectRegistry registry;
   mlir::registerAllDialects(registry);
   registry.insert<mlir::mutator::MutateDialect>();
   registry.insert<mlir::mutator::StrategyDialect>();
 
-  // Driver-owned options must register before command-line parsing.
-  mlir::mutator::enableStatsPrinting(mlir::mutator::mutatorDriverOptions());
-
-  auto helpHeader = mlir::registerCLIOptions("MLIR mutator driver\n", registry);
-  // Keep --help focused on the driver's own options. Unrelated LLVM/MLIR
-  // options stay registered and functional; they are hidden from the listing.
-  llvm::cl::HideUnrelatedOptions(mlir::mutator::mutatorDriverOptions());
+  auto helpHeader =
+      mlir::registerCLIOptions("MLIR mutator plan debugger\n", registry);
   auto [inputFilename, outputFilename] =
       mlir::parseCLIOptions(argc, argv, helpHeader);
-
-  if (mlir::mutator::mutationDriverPrintRegistry())
-    return 0;
-
-  if (auto code = mlir::mutator::mutationDriverRunMutate(
-          argc, argv, "mutator-mlir", mlir::mutator::mutate))
-    return *code;
 
   auto buffer = llvm::MemoryBuffer::getFileOrSTDIN(inputFilename);
   if (std::error_code ec = buffer.getError()) {

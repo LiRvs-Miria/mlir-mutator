@@ -36,6 +36,7 @@ set(MLIRMUTATOR_TEST_DEPENDS
   FileCheck
   mutator-ebpf
   mutator-mlir
+  mutator-mlir-fuzz
   not
   )
 

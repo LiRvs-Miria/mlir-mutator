@@ -24,11 +24,6 @@ namespace {
 
 llvm::cl::OptionCategory mutatorDriverCategory("mutator options");
 
-static llvm::cl::opt<bool>
-    MutateMode("mutate",
-               llvm::cl::desc("Run the mutation adapter over the input files"),
-               llvm::cl::init(false), llvm::cl::cat(mutatorDriverCategory));
-
 static llvm::cl::opt<bool> PrintMutationRegistry(
     "print-mutation-registry",
     llvm::cl::desc("Print the mutation registry, one operation name per line"),
@@ -38,6 +33,12 @@ static llvm::cl::opt<unsigned> MutationRngSeed(
     "mutation-rng-seed",
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
     llvm::cl::init(0), llvm::cl::cat(mutatorDriverCategory));
+
+// Positional inputs: consumed by runFuzzerOnInputs' own scan over argv;
+// registered so that cl parsing accepts them as files, not errors.
+static llvm::cl::list<std::string>
+    MutationInputs(llvm::cl::Positional, llvm::cl::Optional,
+                   llvm::cl::desc("<input files>"));
 
 static llvm::cl::opt<unsigned> MutationMaxSteps(
     "mutation-max-steps",
@@ -100,11 +101,8 @@ bool mutationDriverPrintRegistry() {
   return true;
 }
 
-std::optional<int> mutationDriverRunMutate(int argc, char **argv,
-                                           llvm::StringRef toolName,
-                                           MutateEntry entry) {
-  if (!MutateMode)
-    return std::nullopt;
+int mutationDriverRunMutate(int argc, char **argv, llvm::StringRef toolName,
+                            MutateEntry entry) {
   gToolName = toolName;
   gEntry = entry;
   return llvm::runFuzzerOnInputs(argc, argv, testOneMutate);

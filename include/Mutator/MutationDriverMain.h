@@ -37,12 +37,9 @@ void enableStatsPrinting(llvm::cl::OptionCategory &cat);
 /// is fully handled by the flag.
 bool mutationDriverPrintRegistry();
 
-/// Runs the entry over every input file in --mutate mode. Returns the
-/// process exit code, or nullopt when the mode is off and the tool may
-/// run its own fallback.
-std::optional<int> mutationDriverRunMutate(int argc, char **argv,
-                                           llvm::StringRef toolName,
-                                           MutateEntry entry);
+/// Runs the entry over every input file. Returns the process exit code.
+int mutationDriverRunMutate(int argc, char **argv, llvm::StringRef toolName,
+                            MutateEntry entry);
 
 } // namespace mlir::mutator
 
