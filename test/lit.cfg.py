@@ -73,7 +73,7 @@ if "MLIR_OPT_CHECK_IR_ROUNDTRIP" in os.environ:
         ]
     )
 else:
-    tools.extend(["mlir-opt", "mutator-ebpf-opt", "mutator-mlir-fuzz",
+    tools.extend(["mlir-opt", "mutator-ebpf-opt", "mutator-mlir-fuzzer",
                   "mutator-mlir-opt"])
 
 llvm_config.add_tool_substitutions(tools, tool_dirs)

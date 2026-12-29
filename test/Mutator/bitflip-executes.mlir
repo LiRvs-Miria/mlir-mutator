@@ -1,7 +1,7 @@
 // A pre-scheduled action (carrying its primitive program) passes through
 // the conversion unchanged; the lowering interprets the plan, iterating
 // the for_each region over the shuffled candidates under the budget.
-// RUN: mutator-mlir-fuzz -p 'builtin.module(mutate.module(mutate-plan))' %s | FileCheck %s
+// RUN: mutator-mlir-fuzzer -p 'builtin.module(mutate.module(mutate-plan))' %s | FileCheck %s
 
 module {
   mutate.module rng_seed = 0 {

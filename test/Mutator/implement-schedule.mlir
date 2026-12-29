@@ -3,7 +3,7 @@
 // primitive programs; the lowering interprets the plan and executes the
 // actions per for_each iteration. One candidate and a one-bit value keep
 // the outcome seed-independent.
-// RUN: mutator-mlir-fuzz -p 'builtin.module(mutate.module(mutate-plan))' %s | FileCheck %s
+// RUN: mutator-mlir-fuzzer -p 'builtin.module(mutate.module(mutate-plan))' %s | FileCheck %s
 
 module {
   mutate.module rng_seed = 0 {

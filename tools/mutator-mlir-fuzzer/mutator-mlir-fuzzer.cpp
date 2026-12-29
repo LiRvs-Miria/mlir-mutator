@@ -1,4 +1,4 @@
-//===- mutator-mlir-fuzz.cpp - Plan IR test shell ----------*- C++ -*-===//
+//===- mutator-mlir-fuzzer.cpp - Plan IR test shell ----------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -30,13 +30,13 @@ int main(int argc, char **argv) {
   registry.insert<mlir::mutator::MutateDialect>();
   registry.insert<mlir::mutator::StrategyDialect>();
 
-  auto helpHeader = mlir::registerCLIOptions("mutator-mlir-fuzz\n", registry);
+  auto helpHeader = mlir::registerCLIOptions("mutator-mlir-fuzzer\n", registry);
   auto [inputFilename, outputFilename] =
       mlir::parseCLIOptions(argc, argv, helpHeader);
 
   auto buffer = llvm::MemoryBuffer::getFileOrSTDIN(inputFilename);
   if (std::error_code ec = buffer.getError()) {
-    llvm::errs() << "mutator-mlir-fuzz: cannot open " << inputFilename << ": "
+    llvm::errs() << "mutator-mlir-fuzzer: cannot open " << inputFilename << ": "
                  << ec.message() << "\n";
     return 1;
   }

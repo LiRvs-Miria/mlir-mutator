@@ -1,5 +1,5 @@
-// RUN: mutator-mlir-fuzz %s | FileCheck %s
-// RUN: mutator-mlir-fuzz %s --verify-roundtrip | FileCheck %s
+// RUN: mutator-mlir-fuzzer %s | FileCheck %s
+// RUN: mutator-mlir-fuzzer %s --verify-roundtrip | FileCheck %s
 
 // CHECK: %{{.+}} = mutate.entry<hash = "{{[0-9a-f]+}}"> {
 module {
