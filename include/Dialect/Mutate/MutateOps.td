@@ -37,8 +37,9 @@ def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArgume
     same outcome.
 
     The op is a declaration: it does not perform the mutation itself;
-    the scheduling pass fills the plan slot, and the lowering pass of
-    the scheduled action executes it.
+    the scheduling pass fills the plan slot, the conversion pass fills
+    the scheduled action's primitive program, and the action's lowering
+    pass executes it.
   }];
 
   let arguments = (ins ConfinedAttr<I64Attr, [IntNonNegative]>:$rng_seed);
@@ -75,8 +76,9 @@ def Mutate_ScheduleOp : Mutate_Op<"schedule", [Pure]> {
     Marks where the target operation gets handed to a strategy. The
     scheduling pass (`mutate-implement`) rewrites this op into a concrete
     action op from the strategy dialect (currently hardcoded to
-    `strategy.bitflip`); the action's lowering pass executes it.
-    Feedback-driven scheduling later makes that choice ahead of the
+    `strategy.bitflip`); the action's primitive program is filled by the
+    same-dialect conversion pass and executed by the action's lowering
+    pass. Feedback-driven scheduling later makes that choice ahead of the
     scheduling pass.
   }];
 

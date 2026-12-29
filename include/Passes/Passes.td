@@ -16,10 +16,25 @@ def MutateImplementPass : Pass<"mutate-implement", "::mlir::mutator::PlanModuleO
   let description = [{
     Scheduling pass over the plan: rewrites the generic `mutate.schedule`
     slots into the scheduled strategy action (currently hardcoded to
-    `strategy.bitflip`, declared with its primitive program). The action
-    is executed by its lowering pass (`strategy-bitflip`); the plan
-    bookkeeping ops (`randomize`/`front`/`rewrite`/`check_mutated`) are
-    resolved by the executing passes.
+    `strategy.bitflip`, emitted without its primitive program). The
+    program is filled by the same-dialect conversion pass
+    (`strategy-bitflip-convert`), and the action is executed by its
+    lowering pass (`strategy-bitflip`); the plan bookkeeping ops
+    (`randomize`/`front`/`rewrite`/`check_mutated`) are resolved by the
+    executing passes.
+  }];
+  let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
+}
+
+def StrategyBitflipConvertPass : Pass<"strategy-bitflip-convert", "::mlir::mutator::PlanModuleOp"> {
+  let summary = "Fill bitflip actions with their primitive programs";
+  let description = [{
+    Same-dialect conversion of the `strategy.bitflip` action: fills the
+    empty body region with the action's primitive program
+    (`strategy.get_attribute` + `strategy.change_attribute`). Actions
+    that already carry a primitive program, e.g. from a hand-written
+    plan, pass through unchanged. Runs between `mutate-implement` and
+    `strategy-bitflip`.
   }];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
@@ -27,14 +42,14 @@ def MutateImplementPass : Pass<"mutate-implement", "::mlir::mutator::PlanModuleO
 def StrategyBitflipPass : Pass<"strategy-bitflip", "::mlir::mutator::PlanModuleOp"> {
   let summary = "Execute the scheduled strategy.bitflip actions";
   let description = [{
-    Lowering of the `strategy.bitflip` action. For each action in the
-    plan, resolves the target from its handle chain (`mutate.front` ->
-    `mutate.randomize` -> `mutate.entry`: deterministic candidate
-    collection over the entry's module, seeded shuffle, head), then
-    executes the action's primitive program (`strategy.get_attribute` +
-    `strategy.change_attribute`) against the target: seeded draw,
-    one-bit flip, invariant re-check, restore. Runs after
-    `mutate-implement`.
+    Lowering of the `strategy.bitflip` action: the attribute operations of
+    the primitive program are applied as actual attribute value changes.
+    For each action in the plan, resolves the target from its handle chain
+    (`mutate.front` -> `mutate.randomize` -> `mutate.entry`: candidate
+    collection under the op-owned admission predicate, seeded shuffle,
+    head), then executes the primitive program (`strategy.get_attribute` +
+    `strategy.change_attribute`) against the target: seeded draw, one-bit
+    flip, invariant re-check, restore. Runs after `strategy-bitflip-convert`.
   }];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }

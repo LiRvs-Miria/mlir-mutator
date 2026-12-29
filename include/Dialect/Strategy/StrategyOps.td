@@ -21,8 +21,7 @@ include "mlir/Interfaces/SideEffectInterfaces.td"
 class Strategy_Op<string mnemonic, list<Trait> traits = []> :
         Op<Strategy_Dialect, mnemonic, traits>;
 
-// The action level: one op per strategy; the body region declares its
-// primitive program, executed by the action's lowering pass.
+// The action level: one op per strategy.
 
 def Strategy_BitflipOp :
     Strategy_Op<"bitflip", [NoTerminator, SingleBlock,
@@ -30,17 +29,25 @@ def Strategy_BitflipOp :
   let summary = "flip one value attribute of the selected constant-like op";
   let description = [{
     Declares the bitflip action over the target operation. The scheduling
-    pass rewrites the plan slot into this op; the body region holds the
-    action's primitive program (`strategy.get_attribute` +
-    `strategy.change_attribute`), and the `strategy-bitflip` lowering pass
-    resolves the target and executes the program against it. The op itself
-    does not touch the target.
+    pass rewrites the plan slot into this op, the conversion pass fills
+    the body region with the action's primitive program
+    (`strategy.get_attribute` + `strategy.change_attribute`), and the
+    `strategy-bitflip` lowering pass resolves the target and executes the
+    program against it. A hand-written plan may carry the primitive
+    program directly. The op itself does not touch the target.
   }];
 
   let arguments = (ins Mutate_OpType:$op);
   let regions = (region SizedRegion<1>:$body);
   let results = (outs Mutate_OpType:$result);
 
+  let extraClassDeclaration = [{
+    /// Whether the action can flip this op; the lowering pass invokes it
+    /// when collecting candidates.
+    static bool admits(::mlir::Operation *target);
+  }];
+
+  let hasVerifier = 1;
   let assemblyFormat = "$op attr-dict `:` type($result) $body";
 }
 

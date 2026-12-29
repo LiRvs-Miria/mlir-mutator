@@ -26,9 +26,10 @@ void buildMutationPipeline(OpPassManager &pm,
         createMutatorArithLawWalkPass(options.arithLawWalk));
 
   // Scheduling fills the plan slot (hardcoded bitflip choice); the
-  // bitflip lowering executes the scheduled actions.
+  // conversion fills the primitive program; the lowering executes it.
   if (options.enableBitflip) {
     pm.addPass(createMutateImplementPass());
+    pm.addPass(createStrategyBitflipConvertPass());
     pm.addPass(createStrategyBitflipPass());
   }
 }

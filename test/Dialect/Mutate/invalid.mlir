@@ -112,3 +112,17 @@ mutate.module rng_seed = 0 {
   // expected-error@below {{invalid kind of type specified}}
   %4 = mutate.rewrite %3, %0 : !mutate.result
 }
+
+// -----
+
+// The bitflip handle chain must be front -> randomize -> entry.
+mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  %1 = mutate.randomize %0 : !mutate.op_list
+  %2 = mutate.front %1 : !mutate.op
+  %3 = strategy.bitflip %2 : !mutate.op {}
+  // expected-error@below {{requires a mutate.front handle}}
+  %4 = strategy.bitflip %3 : !mutate.op {}
+}

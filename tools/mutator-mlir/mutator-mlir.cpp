@@ -29,6 +29,7 @@ int main(int argc, char **argv) {
   mlir::mutator::registerMutatorSameSigSwapPass();
   mlir::mutator::registerMutatorArithLawWalkPass();
   mlir::mutator::registerMutateImplementPass();
+  mlir::mutator::registerStrategyBitflipConvertPass();
   mlir::mutator::registerStrategyBitflipPass();
 
   // Driver registry for parsing inputs and -p pipelines.

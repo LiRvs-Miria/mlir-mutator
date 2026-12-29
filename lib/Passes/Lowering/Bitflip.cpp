@@ -7,7 +7,6 @@
 //===----------------------------------------------------------------------===//
 
 #include "Dialect/Mutate/MutateOps.h"
-#include "Dialect/Strategy/FlipUtils.h"
 #include "Dialect/Strategy/StrategyOps.h"
 #include "Passes/Passes.h"
 
@@ -24,7 +23,6 @@
 #include "llvm/ADT/TypeSwitch.h"
 
 #include <random>
-#include <utility>
 
 using namespace mlir;
 using namespace mlir::mutator;
@@ -36,27 +34,8 @@ namespace mlir::mutator {
 
 namespace {
 
-// Element-wise flips materialize one attribute per element.
-constexpr int64_t kMaxElementwiseDenseElements = 4096;
-
-} // namespace
-
-//===----------------------------------------------------------------------===//
-// Flip helpers
-//===----------------------------------------------------------------------===//
-
-bool isFlipableAttribute(Attribute attr) {
-  if (isa<IntegerAttr, FloatAttr>(attr))
-    return true;
-  if (auto denseAttr = dyn_cast<DenseTypedElementsAttr>(attr)) {
-    int64_t numElements = denseAttr.size();
-    if (numElements == 0)
-      return false;
-    return denseAttr.isSplat() || numElements <= kMaxElementwiseDenseElements;
-  }
-  return false;
-}
-
+/// Draw one seeded flip of `attr`; null when the kind admits no flip.
+/// The drawn attribute is admitted, so the dense bounds hold.
 Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
   return TypeSwitch<Attribute, Attribute>(attr)
       // Keep BoolAttr first: i1 integer attributes satisfy both isa<BoolAttr>
@@ -85,45 +64,27 @@ Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
       })
       .Case<DenseTypedElementsAttr>(
           [&](DenseTypedElementsAttr denseAttr) -> Attribute {
-            int64_t numElements = denseAttr.size();
-            auto flipSplat = [&]() -> Attribute {
-              Attribute value = denseAttr.getSplatValue<Attribute>();
-              Attribute flipped = flipAttribute(value, rng);
+            if (denseAttr.isSplat()) {
+              Attribute flipped =
+                  flipAttribute(denseAttr.getSplatValue<Attribute>(), rng);
               if (!flipped)
                 return Attribute();
               return DenseElementsAttr::get(
                   cast<ShapedType>(denseAttr.getType()), flipped);
-            };
-            switch (numElements) {
-            case 0:
-              return Attribute();
-            case 1:
-              return flipSplat();
-            default:
-              if (denseAttr.isSplat())
-                return flipSplat();
-              if (numElements > kMaxElementwiseDenseElements)
-                return Attribute();
-              unsigned element = std::uniform_int_distribution<unsigned>(
-                  0, numElements - 1)(rng);
-              SmallVector<Attribute> values =
-                  llvm::to_vector(denseAttr.getValues<Attribute>());
-              Attribute flipped = flipAttribute(values[element], rng);
-              if (!flipped)
-                return Attribute();
-              values[element] = flipped;
-              return DenseElementsAttr::get(
-                  cast<ShapedType>(denseAttr.getType()), values);
             }
+            unsigned element = std::uniform_int_distribution<unsigned>(
+                0, denseAttr.size() - 1)(rng);
+            SmallVector<Attribute> values =
+                llvm::to_vector(denseAttr.getValues<Attribute>());
+            Attribute flipped = flipAttribute(values[element], rng);
+            if (!flipped)
+              return Attribute();
+            values[element] = flipped;
+            return DenseElementsAttr::get(cast<ShapedType>(denseAttr.getType()),
+                                          values);
           })
       .Default([](Attribute) { return Attribute(); });
 }
-
-//===----------------------------------------------------------------------===//
-// Action execution.
-//===----------------------------------------------------------------------===//
-
-namespace {
 
 /// Post-predicate: set `name` to `flipped`, restoring `original` if the
 /// op invariants then fail.
@@ -134,20 +95,6 @@ bool applyFlip(Operation *op, StringAttr name, Attribute original,
     return true;
   op->setAttr(name, original);
   return false;
-}
-
-/// Candidate admission for the get_attribute primitive.
-bool admits(Operation *op) {
-  Attribute value;
-  if (!matchPattern(op, m_Constant(&value)))
-    return false;
-  if (!isFlipableAttribute(value))
-    return false;
-  // Constants may store their value under no attribute (e.g. in
-  // properties); only ops with a same-valued attribute are drawable.
-  return llvm::any_of(op->getAttrs(), [&](NamedAttribute attr) {
-    return attr.getValue() == value;
-  });
 }
 
 /// Draw one same-valued attribute of the target uniformly under the
@@ -225,7 +172,7 @@ struct StrategyBitflipPass
       module->walk([&](Operation *candidate) {
         if (candidate == module.getOperation())
           return WalkResult::advance();
-        if (admits(candidate))
+        if (BitflipOp::admits(candidate))
           candidates.push_back(candidate);
         return WalkResult::advance();
       });

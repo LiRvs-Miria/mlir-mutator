@@ -1,4 +1,4 @@
-//===- BitflipTest.cpp - Bitflip flip machinery + action tests -*- C++ -*-===//
+//===- BitflipTest.cpp - Bitflip admission and action tests -*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -7,13 +7,15 @@
 //===----------------------------------------------------------------------===//
 
 #include "Dialect/Mutate/MutateOps.h"
-#include "Dialect/Strategy/FlipUtils.h"
+#include "Dialect/Strategy/StrategyOps.h"
 #include "Mutator/MutationRegistry.h"
 #include "Passes/Passes.h"
 
 #include "gtest/gtest.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/Func/IR/FuncDialect.h"
+#include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinOps.h"
@@ -25,163 +27,49 @@
 #include "mlir/Parser/Parser.h"
 #include "mlir/Pass/PassManager.h"
 
-#include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/APInt.h"
 #include "llvm/ADT/SmallVector.h"
-
-#include <random>
 
 using namespace mlir;
 using namespace mlir::mutator;
 
 namespace {
 
-std::mt19937 &testRng() {
-  static std::mt19937 rng(42);
-  return rng;
+/// Builds a detached op holding `value` as its constant value attribute.
+Operation *constantOp(TypedAttr value) {
+  MLIRContext &context = mutationContext();
+  OpBuilder builder(&context);
+  auto cst =
+      arith::ConstantOp::create(builder, UnknownLoc::get(&context), value);
+  return cst.getOperation();
 }
 
 } // namespace
 
-TEST(BitflipTest, IntFlipsExactlyOneBit) {
-  MLIRContext context;
-  auto attr =
-      IntegerAttr::get(IntegerType::get(&context, 32), APInt(32, 0x12345678u));
-  auto flipped = dyn_cast<IntegerAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  APInt diff = flipped.getValue() ^ attr.getValue();
-  EXPECT_EQ(diff.popcount(), 1u);
-  EXPECT_NE(flipped.getValue(), attr.getValue());
+TEST(BitflipAdmitTest, ConstantWithValueAttributeAdmits) {
+  auto value = IntegerAttr::get(IntegerType::get(&mutationContext(), 32), 1);
+  EXPECT_TRUE(BitflipOp::admits(constantOp(value)));
 }
 
-TEST(BitflipTest, IntI1Inverts) {
-  MLIRContext context;
-  IntegerType type = IntegerType::get(&context, 1);
-  auto attr = IntegerAttr::get(type, APInt(1, 0));
-  auto flipped = dyn_cast<IntegerAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  EXPECT_EQ(flipped.getValue(), APInt(1, 1));
+TEST(BitflipAdmitTest, EmptyDenseDoesNotAdmit) {
+  auto value = DenseElementsAttr::get(
+      RankedTensorType::get({0}, IntegerType::get(&mutationContext(), 32)),
+      llvm::ArrayRef<APInt>{});
+  EXPECT_FALSE(BitflipOp::admits(constantOp(value)));
 }
 
-TEST(BitflipTest, FloatFlipsExactlyOneBit) {
-  MLIRContext context;
-  Float32Type type = Float32Type::get(&context);
-  APInt original(32, 0x3F800000u);
-  auto attr = FloatAttr::get(type, APFloat(APFloat::IEEEsingle(), original));
-  auto flipped = dyn_cast<FloatAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  APInt diff = flipped.getValue().bitcastToAPInt() ^ original;
-  EXPECT_EQ(diff.popcount(), 1u);
-}
-
-TEST(BitflipTest, DenseIntFlipsExactlyOneBitOfOneElement) {
-  MLIRContext context;
-  RankedTensorType type =
-      RankedTensorType::get({3}, IntegerType::get(&context, 32));
-  auto attr = DenseElementsAttr::get(
-      type, llvm::ArrayRef<APInt>{APInt(32, 1), APInt(32, 2), APInt(32, 3)});
-  auto flipped =
-      dyn_cast<DenseTypedElementsAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  SmallVector<APInt> before = llvm::to_vector(attr.getValues<APInt>());
-  SmallVector<APInt> after = llvm::to_vector(flipped.getValues<APInt>());
-  ASSERT_EQ(before.size(), after.size());
-  unsigned changed = 0;
-  for (size_t i = 0; i < before.size(); ++i) {
-    APInt diff = after[i] ^ before[i];
-    if (diff.isZero())
-      continue;
-    ++changed;
-    EXPECT_EQ(diff.popcount(), 1u);
-  }
-  EXPECT_EQ(changed, 1u);
-}
-
-TEST(BitflipTest, DenseSplatFlipsStoredValue) {
-  MLIRContext context;
-  RankedTensorType type =
-      RankedTensorType::get({4}, IntegerType::get(&context, 32));
-  auto attr = DenseElementsAttr::get(type, APInt(32, 5));
-  auto flipped =
-      dyn_cast<DenseTypedElementsAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  ASSERT_TRUE(flipped.isSplat());
-  APInt diff = flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
-  EXPECT_EQ(diff.popcount(), 1u);
-}
-
-TEST(BitflipTest, DenseI1PackedFlipsExactlyOneElement) {
-  MLIRContext context;
-  RankedTensorType type =
-      RankedTensorType::get({9}, IntegerType::get(&context, 1));
-  auto attr = DenseElementsAttr::get(
-      type, llvm::ArrayRef<bool>{false, true, false, true, false, true, false,
-                                 true, false});
-  auto flipped =
-      dyn_cast<DenseTypedElementsAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  SmallVector<bool> before = llvm::to_vector(attr.getValues<bool>());
-  SmallVector<bool> after = llvm::to_vector(flipped.getValues<bool>());
-  unsigned changed = 0;
-  for (size_t i = 0; i < before.size(); ++i)
-    if (after[i] != before[i])
-      ++changed;
-  EXPECT_EQ(changed, 1u);
-}
-
-TEST(BitflipTest, EmptyDenseReturnsNull) {
-  MLIRContext context;
-  RankedTensorType type =
-      RankedTensorType::get({0}, IntegerType::get(&context, 32));
-  auto attr = DenseElementsAttr::get(type, llvm::ArrayRef<APInt>{});
-  EXPECT_FALSE(flipAttribute(attr, testRng()));
-}
-
-TEST(BitflipTest, UnsupportedAttrReturnsNull) {
-  MLIRContext context;
-  auto attr = StringAttr::get(&context, "x");
-  EXPECT_FALSE(flipAttribute(attr, testRng()));
-}
-
-TEST(BitflipTest, BoolAttrInvertsPreservingClass) {
-  MLIRContext context;
-  auto attr = BoolAttr::get(&context, true);
-  auto flipped = dyn_cast<BoolAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  EXPECT_FALSE(flipped.getValue());
-}
-
-TEST(BitflipTest, HugeSplatFlipsStoredValue) {
-  MLIRContext context;
-  RankedTensorType type =
-      RankedTensorType::get({4294967296}, IntegerType::get(&context, 32));
-  auto attr = DenseElementsAttr::get(type, APInt(32, 1));
-  ASSERT_TRUE(attr.isSplat());
-  auto flipped =
-      dyn_cast<DenseTypedElementsAttr>(flipAttribute(attr, testRng()));
-  ASSERT_TRUE(flipped);
-  ASSERT_TRUE(flipped.isSplat());
-  APInt diff = flipped.getSplatValue<APInt>() ^ attr.getSplatValue<APInt>();
-  EXPECT_EQ(diff.popcount(), 1u);
-}
-
-TEST(BitflipTest, HugeNonSplatIsSkipped) {
-  MLIRContext context;
-  RankedTensorType type =
-      RankedTensorType::get({5000}, IntegerType::get(&context, 32));
-  llvm::SmallVector<APInt> values;
-  for (unsigned i = 0; i < 5000; ++i)
-    values.push_back(APInt(32, i));
-  auto attr = DenseElementsAttr::get(type, values);
-  ASSERT_FALSE(attr.isSplat());
-  EXPECT_FALSE(flipAttribute(attr, testRng()));
+TEST(BitflipAdmitTest, NonConstantDoesNotAdmit) {
+  MLIRContext &context = mutationContext();
+  OpBuilder builder(&context);
+  auto ret = func::ReturnOp::create(builder, UnknownLoc::get(&context));
+  EXPECT_FALSE(BitflipOp::admits(ret.getOperation()));
 }
 
 namespace {
 
 /// Parses a plan with one pre-scheduled bitflip action over an entry
-/// holding `body`, and runs the bitflip lowering pass over it. Returns
-/// the owning module (the plan lives inside it).
+/// holding `body`, and runs the bitflip conversion and lowering passes
+/// over it. Returns the owning module (the plan lives inside it).
 OwningOpRef<ModuleOp> runBitflipPass(llvm::StringRef body) {
   MLIRContext &context = mutationContext();
   // Plain concatenation: formatv would treat the MLIR braces as format
@@ -215,6 +103,7 @@ OwningOpRef<ModuleOp> runBitflipPass(llvm::StringRef body) {
     return WalkResult::interrupt();
   });
   PassManager pm(&context, PlanModuleOp::getOperationName());
+  pm.addPass(createStrategyBitflipConvertPass());
   pm.addPass(createStrategyBitflipPass());
   if (!plan || failed(pm.run(plan)))
     return OwningOpRef<ModuleOp>();
