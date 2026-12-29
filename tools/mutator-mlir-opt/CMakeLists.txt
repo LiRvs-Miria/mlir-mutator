@@ -1,12 +1,10 @@
 set(LIBS
-    LLVMFuzzerCLI
     MLIRArithDialect
     MLIRFuncDialect
     MLIROptLib
     MLIRRegisterAllDialects
     MLIRRegisterAllPasses
     MutatorCore
-    MutatorDriver
     MutatorMutateDialect
     MutatorStrategyDialect
   )

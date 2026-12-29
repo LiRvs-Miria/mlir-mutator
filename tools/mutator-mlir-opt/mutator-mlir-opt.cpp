@@ -6,13 +6,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "Mutator/MutationDriverMain.h"
 #include "Mutator/MutationRegistry.h"
 #include "Mutator/RunMutation.h"
 #include "Passes/Pipelines.h"
 
 #include "mlir/Support/FileUtilities.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
+#include "llvm/ADT/Statistic.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/InitLLVM.h"
 #include "llvm/Support/MemoryBuffer.h"
@@ -22,34 +22,49 @@ using namespace mlir;
 
 namespace {
 
-llvm::cl::OptionCategory &mutatorDriverCategory =
-    mlir::mutator::mutatorDriverOptions();
+llvm::cl::OptionCategory mutatorCategory("mutator options");
 
 llvm::cl::opt<std::string> inputFilename(llvm::cl::Positional,
                                          llvm::cl::desc("<input file>"),
                                          llvm::cl::init("-"),
-                                         llvm::cl::cat(mutatorDriverCategory));
+                                         llvm::cl::cat(mutatorCategory));
 
 llvm::cl::opt<std::string> outputFilename("o",
                                           llvm::cl::desc("Output filename"),
                                           llvm::cl::value_desc("filename"),
                                           llvm::cl::init("-"),
-                                          llvm::cl::cat(mutatorDriverCategory));
+                                          llvm::cl::cat(mutatorCategory));
 
 llvm::cl::opt<unsigned> MutationRngSeed(
     "mutation-rng-seed",
     llvm::cl::desc("RNG seed for the mutation transform (per input file)"),
-    llvm::cl::init(0), llvm::cl::cat(mutatorDriverCategory));
+    llvm::cl::init(0), llvm::cl::cat(mutatorCategory));
 
 llvm::cl::opt<unsigned> MutationMaxSteps(
     "mutation-max-steps",
     llvm::cl::desc("Maximum committed edits per mutation strategy"),
-    llvm::cl::init(1), llvm::cl::cat(mutatorDriverCategory));
+    llvm::cl::init(1), llvm::cl::cat(mutatorCategory));
 
 llvm::cl::opt<bool> PrintMutationRegistry(
     "print-mutation-registry",
     llvm::cl::desc("Print the mutation registry, one operation name per line"),
-    llvm::cl::init(false), llvm::cl::cat(mutatorDriverCategory));
+    llvm::cl::init(false), llvm::cl::cat(mutatorCategory));
+
+#if LLVM_ENABLE_STATS
+llvm::cl::opt<bool> MutatorStats(
+    "mutator-stats",
+    llvm::cl::desc("Print aggregated mutation statistics before exit"),
+    llvm::cl::init(false), llvm::cl::cat(mutatorCategory));
+#endif
+
+void enableStatsPrinting() {
+#if LLVM_ENABLE_STATS
+  atexit(+[] {
+    if (MutatorStats)
+      llvm::errs() << mlir::mutator::mutationStatsCollector().snapshot();
+  });
+#endif
+}
 
 LogicalResult runTool() {
   if (PrintMutationRegistry) {
@@ -95,9 +110,9 @@ LogicalResult runTool() {
 
 int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
-  mlir::mutator::enableStatsPrinting(mutatorDriverCategory);
+  enableStatsPrinting();
 
-  llvm::cl::HideUnrelatedOptions(mutatorDriverCategory);
+  llvm::cl::HideUnrelatedOptions(mutatorCategory);
   llvm::cl::ParseCommandLineOptions(argc, argv, "mutator-mlir-opt\n");
 
   return asMainReturnCode(runTool());
