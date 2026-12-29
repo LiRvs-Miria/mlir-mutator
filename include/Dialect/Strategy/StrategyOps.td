@@ -25,7 +25,9 @@ class Strategy_Op<string mnemonic, list<Trait> traits = []> :
 // primitive program. The implementation pass schedules the action into
 // the plan slot and executes the region against the target.
 
-def Strategy_BitflipOp : Strategy_Op<"bitflip", [Pure, NoTerminator]> {
+def Strategy_BitflipOp :
+    Strategy_Op<"bitflip", [NoTerminator, SingleBlock,
+                            DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "flip one value attribute of the selected constant-like op";
   let description = [{
     Declares the bitflip action over the target operation. The body
@@ -46,7 +48,9 @@ def Strategy_BitflipOp : Strategy_Op<"bitflip", [Pure, NoTerminator]> {
 // The primitive level: execution semantics of each primitive live on the
 // op (pre-predicate, seeded draw; flip, verify, restore).
 
-def Strategy_GetAttributeOp : Strategy_Op<"get_attribute", [Pure]> {
+def Strategy_GetAttributeOp :
+    Strategy_Op<"get_attribute",
+                [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "draw one flippable value attribute of the target";
   let description = [{
     Pre-predicate of the action program: requires a ConstantLike target
@@ -71,7 +75,9 @@ def Strategy_GetAttributeOp : Strategy_Op<"get_attribute", [Pure]> {
   let assemblyFormat = "$op attr-dict `:` type($attr)";
 }
 
-def Strategy_ChangeAttributeOp : Strategy_Op<"change_attribute", [Pure]> {
+def Strategy_ChangeAttributeOp :
+    Strategy_Op<"change_attribute",
+                [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "change the drawn attribute with one seeded flip";
   let description = [{
     Post-predicate of the action program: applies one seeded flip to

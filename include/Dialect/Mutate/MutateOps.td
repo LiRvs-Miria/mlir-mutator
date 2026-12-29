@@ -28,7 +28,7 @@ class Mutate_Op<string mnemonic, list<Trait> traits = []> :
 // Not `Mutate_ModuleOp`: a `mutator::ModuleOp` class name would shadow
 // `::mlir::ModuleOp` across the tree (pass roots, engine roots).
 def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArguments,
-                                               NoTerminator]> {
+                                               NoTerminator, SingleBlock]> {
   let summary = "outer container of one mutation plan";
   let description = [{
     Wraps one whole mutation plan: a seeded, declarative pipeline over
@@ -46,7 +46,7 @@ def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArgume
   let assemblyFormat = "`rng_seed` `=` $rng_seed $body attr-dict";
 }
 
-def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator]> {
+def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator, SingleBlock]> {
   let summary = "an entry holding one fuzzing input module";
   let description = [{
     Wraps one fuzzing input in its single body region. The input itself is

@@ -165,4 +165,31 @@ bool ChangeAttributeOp::execute(mlir::Operation *target,
   return applyFlip(target, drawn.getName(), drawn.getValue(), flipped);
 }
 
+//===----------------------------------------------------------------------===//
+// Memory effects: reads and writes on the handles, an unassociated write
+// for the payload (after the transform dialect).
+//===----------------------------------------------------------------------===//
+
+void BitflipOp::getEffects(
+    llvm::SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  effects.emplace_back(MemoryEffects::Read::get(), &getOpMutable());
+  effects.emplace_back(MemoryEffects::Write::get(),
+                       getOperation()->getResult(0));
+  effects.emplace_back(MemoryEffects::Write::get());
+}
+
+void GetAttributeOp::getEffects(
+    llvm::SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  effects.emplace_back(MemoryEffects::Read::get(), &getOpMutable());
+  effects.emplace_back(MemoryEffects::Write::get(),
+                       getOperation()->getResult(0));
+}
+
+void ChangeAttributeOp::getEffects(
+    llvm::SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  effects.emplace_back(MemoryEffects::Read::get(), &getOpMutable());
+  effects.emplace_back(MemoryEffects::Read::get(), &getAttrMutable());
+  effects.emplace_back(MemoryEffects::Write::get());
+}
+
 } // namespace mlir::mutator
