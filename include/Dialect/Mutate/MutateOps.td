@@ -79,9 +79,9 @@ def Mutate_ScheduleOp : Mutate_Op<"schedule", [Pure]> {
     Marks where the target operation gets handed to a strategy. The
     scheduling pass (`mutate-implement`) rewrites this op into a concrete
     action op from the strategy dialect (currently hardcoded to
-    `strategy.bitflip`); the action's primitive program is filled by the
-    same-dialect conversion pass and executed by the action's lowering
-    pass. Feedback-driven scheduling later makes that choice ahead of the
+    `strategy.bitflip`); the conversion pass rewrites the action into its
+    primitive operations and the lowering pass executes them.
+    Feedback-driven scheduling later makes that choice ahead of the
     scheduling pass.
   }];
 
@@ -125,9 +125,9 @@ def Mutate_ForEachOp : Mutate_Op<"for_each", [Pure, NoTerminator, SingleBlock]> 
     Binds the block argument to each of the first `bound` candidates of
     the shuffled list (uniform sampling without replacement) and executes
     the body region per target. The body is a per-target plan fragment:
-    its slots are filled by the conversion pass and executed by the
-    lowering pass against the bound target. The result is the executed
-    target list, feeding `mutate.rewrite`.
+    its scheduled actions are rewritten into primitives by the conversion
+    pass and executed by the lowering pass against the bound target. The
+    result is the executed target list, feeding `mutate.rewrite`.
   }];
 
   let arguments = (ins Mutate_OpListType:$list, I64:$bound);

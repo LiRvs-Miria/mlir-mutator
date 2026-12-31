@@ -1,4 +1,4 @@
-//===- ArithLawWalk.cpp - Arith law-walk mutation pass ----------*- C++ -*-===//
+//===- ArithLawWalkConvert.cpp - Arith law-walk conversion ------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -19,7 +19,7 @@
 
 namespace mlir::mutator {
 
-#define GEN_PASS_DEF_MUTATORARITHLAWWALKPASS
+#define GEN_PASS_DEF_ARITHLAWWALKCONVERTPASS
 #include "Passes/Passes.h.inc"
 
 namespace {
@@ -422,15 +422,15 @@ buildLawRegistry(MLIRContext *ctx) {
 
 } // namespace
 
-struct MutatorArithLawWalkPass
-    : impl::MutatorArithLawWalkPassBase<MutatorArithLawWalkPass> {
-  using impl::MutatorArithLawWalkPassBase<
-      MutatorArithLawWalkPass>::MutatorArithLawWalkPassBase;
+struct ArithLawWalkConvertPass
+    : impl::ArithLawWalkConvertPassBase<ArithLawWalkConvertPass> {
+  using impl::ArithLawWalkConvertPassBase<
+      ArithLawWalkConvertPass>::ArithLawWalkConvertPassBase;
 
   void runOnOperation() override;
 };
 
-void MutatorArithLawWalkPass::runOnOperation() {
+void ArithLawWalkConvertPass::runOnOperation() {
   std::mt19937 rng(rngSeed);
   ModuleOp root = getOperation();
   auto registry = buildLawRegistry(root->getContext());

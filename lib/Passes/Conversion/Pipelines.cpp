@@ -15,7 +15,6 @@ using namespace mlir::mutator;
 namespace mlir::mutator {
 
 void buildConversionPipeline(OpPassManager &pm) {
-  // Same-dialect expansion: fill the scheduled actions' primitive programs.
   pm.addPass(createStrategyBitflipConvertPass());
 }
 

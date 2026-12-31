@@ -8,6 +8,7 @@ target_link_libraries(MutatorCore PUBLIC
   MLIRParser
   MLIRRegisterAllDialects
   MLIRSupport
+  MLIRTransformUtils
   MutatorMutateDialect
   MutatorStrategyDialect
 )

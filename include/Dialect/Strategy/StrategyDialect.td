@@ -19,10 +19,10 @@ def Strategy_Dialect : Dialect {
     let name = "strategy";
     let summary = "Mutation action vocabulary.";
     let description = [{
-        Concrete mutation actions that fill the action slot of a mutate
-        plan: the implementation pass rewrites the generic `mutate.schedule` op into
-        one action op from this dialect, and the implementation pass
-        executes whatever action op occupies the slot.
+        Mutation actions and their attribute primitives: the scheduling
+        pass rewrites a `mutate.schedule` slot into one action op from this
+        dialect, conversion rewrites the action into its attribute
+        primitives, and lowering executes those primitives.
     }];
     let cppNamespace = "::mlir::mutator";
 

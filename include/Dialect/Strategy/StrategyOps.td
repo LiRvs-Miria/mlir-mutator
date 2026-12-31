@@ -24,31 +24,21 @@ class Strategy_Op<string mnemonic, list<Trait> traits = []> :
 // The action level: one op per strategy.
 
 def Strategy_BitflipOp :
-    Strategy_Op<"bitflip", [NoTerminator, SingleBlock,
-                            DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
+    Strategy_Op<"bitflip", [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "flip one value attribute of the selected constant-like op";
   let description = [{
     Declares the bitflip action over the target operation. The scheduling
-    pass rewrites the plan slot into this op, the conversion pass fills
-    the body region with the action's primitive program
-    (`strategy.get_attribute` + `strategy.change_attribute`), and the
-    `strategy-bitflip` lowering pass resolves the target and executes the
-    program against it. A hand-written plan may carry the primitive
-    program directly. The op itself does not touch the target.
+    pass (`mutate-implement`) rewrites the plan slot into this op, and the
+    conversion pass (`strategy-bitflip-convert`) rewrites it into its
+    primitive program (`strategy.get_attribute` + `strategy.change_attribute`)
+    over the same target handle. The op itself does not touch the target.
   }];
 
   let arguments = (ins Mutate_OpType:$op);
-  let regions = (region SizedRegion<1>:$body);
   let results = (outs Mutate_OpType:$result);
 
-  let extraClassDeclaration = [{
-    /// Whether the action can flip this op; the lowering pass invokes it
-    /// when collecting candidates.
-    static bool admits(::mlir::Operation *target);
-  }];
-
   let hasVerifier = 1;
-  let assemblyFormat = "$op attr-dict `:` type($result) $body";
+  let assemblyFormat = "$op attr-dict `:` type($result)";
 }
 
 // The primitive level: one op per step of the action program.
@@ -58,10 +48,11 @@ def Strategy_GetAttributeOp :
                 [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "draw one flippable value attribute of the target";
   let description = [{
-    Pre-predicate of the action program: requires a ConstantLike target
-    whose constant value is flippable and present as an attribute of the
-    op. The `strategy-bitflip` lowering pass draws one of the same-valued
-    attributes uniformly under the plan seed and binds the handle.
+    Pre-predicate step of an attribute primitive program: admits
+    ConstantLike targets whose constant value is flippable and present as
+    an attribute of the op, and draws one of the same-valued attributes
+    uniformly under the plan seed, binding the result handle. Executed by
+    the plan lowering pass.
   }];
 
   let arguments = (ins Mutate_OpType:$op);
@@ -75,10 +66,11 @@ def Strategy_ChangeAttributeOp :
                 [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "change the drawn attribute with one seeded flip";
   let description = [{
-    Post-predicate of the action program: applies one seeded flip to the
-    drawn attribute, re-checks the target op invariants, and restores the
-    original value when they no longer hold. Executed by the
-    `strategy-bitflip` lowering pass; failure short-circuits the action.
+    Post-predicate step of an attribute primitive program: applies one
+    seeded flip to the drawn attribute, re-checks the target op invariants,
+    and restores the original value when they no longer hold. Executed by
+    the plan lowering pass; a failed change short-circuits the remaining
+    primitives of the current iteration.
   }];
 
   let arguments = (ins Mutate_OpType:$op, Strategy_AttrType:$attr);

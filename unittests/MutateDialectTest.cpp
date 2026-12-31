@@ -118,10 +118,7 @@ const InvalidCase invalidCases[] = {
   %2 = mutate.max_steps : i64
   %3 = mutate.for_each %1, %2 : !mutate.op_list {
   ^bb0(%t: !mutate.op):
-    %4 = strategy.bitflip %t : !mutate.op_list {
-      %a = strategy.get_attribute %t : !strategy.attr
-      strategy.change_attribute %t, %a
-    }
+    %4 = strategy.bitflip %t : !mutate.op_list
   }
 }
 )mlir",
@@ -169,8 +166,8 @@ const InvalidCase invalidCases[] = {
   %2 = mutate.max_steps : i64
   %3 = mutate.for_each %1, %2 : !mutate.op_list {
   ^bb0(%t: !mutate.op):
-    %4 = strategy.bitflip %t : !mutate.op {}
-    %5 = strategy.bitflip %4 : !mutate.op {}
+    %4 = strategy.bitflip %t : !mutate.op
+    %5 = strategy.bitflip %4 : !mutate.op
   }
 }
 )mlir",
@@ -231,10 +228,9 @@ TEST(MutateDialectTest, PlanModuleRoundTrip) {
   %2 = mutate.max_steps : i64
   %3 = mutate.for_each %1, %2 : !mutate.op_list {
   ^bb0(%t: !mutate.op):
-    %4 = strategy.bitflip %t : !mutate.op {
-      %a = strategy.get_attribute %t : !strategy.attr
-      strategy.change_attribute %t, %a
-    }
+    %4 = strategy.bitflip %t : !mutate.op
+    %attr = strategy.get_attribute %t : !strategy.attr
+    strategy.change_attribute %t, %attr
   }
   %5 = mutate.rewrite %3, %0 : !mutate.entry
   %6 = mutate.check_mutated %5, %0 : !mutate.result

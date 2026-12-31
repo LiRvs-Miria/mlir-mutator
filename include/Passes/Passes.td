@@ -17,45 +17,44 @@ def MutateImplementPass
   let description = [{
     Scheduling pass over the plan: rewrites the generic `mutate.schedule`
     slots into the scheduled strategy action (currently hardcoded to
-    `strategy.bitflip`, emitted without its primitive program). The
-    program is filled by the same-dialect conversion pass
-    (`strategy-bitflip-convert`), and the action is executed by its
-    lowering pass (`strategy-bitflip`); the plan bookkeeping ops
+    `strategy.bitflip`, an action op without a body region). The conversion
+    pass (`strategy-bitflip-convert`) rewrites the action into its
+    primitive attribute operations, which the lowering pass
+    (`mutate-execute-plan`) executes; the plan bookkeeping ops
     (`randomize`/`max_steps`/`for_each`/`rewrite`/`check_mutated`) are
     resolved by the executing passes.
   }];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
 
-def StrategyBitflipConvertPass : Pass<"strategy-bitflip-convert", "::mlir::mutator::PlanModuleOp"> {
-  let summary = "Fill bitflip actions with their primitive programs";
+def StrategyBitflipConvertPass
+    : Pass<"strategy-bitflip-convert", "::mlir::mutator::PlanModuleOp"> {
+  let summary = "Rewrite bitflip actions into attribute primitives";
   let description = [{
-    Same-dialect conversion of the `strategy.bitflip` action: fills the
-    empty body region with the action's primitive program
-    (`strategy.get_attribute` + `strategy.change_attribute`). Actions
-    that already carry a primitive program, e.g. from a hand-written
-    plan, pass through unchanged. Runs between `mutate-implement` a nd
-    `strategy - bitflip`.
-}];
-let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
-}
-
-def StrategyBitflipPass
-    : Pass<"strategy-bitflip", "::mlir::mutator::PlanModuleOp"> {
-  let summary = "Execute the scheduled strategy.bitflip actions";
-  let description = [{
-    Lowering of the `strategy.bitflip` action: the attribute operations of
-    the primitive program are applied as actual attribute value changes.
-    For each action in the plan, resolves the target from its handle chain
-    (candidate collection under the op-owned admission predicate, seeded
-    shuffle; the `mutate.for_each` bound caps the executed targets), then executes the primitive program (`strategy.get_attribute` +
-    `strategy.change_attribute`) against the target: seeded draw, one-bit
-    flip, invariant re-check, restore. Runs after `strategy-bitflip-convert`.
+    Rewrites each `strategy.bitflip` action into its primitive attribute
+    operations (`strategy.get_attribute` + `strategy.change_attribute`)
+    over the same target handle, replaces the action result uses with the
+    target handle, and erases the action op. Runs between
+    `mutate-implement` and `mutate-execute-plan`.
   }];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
 
-def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "::mlir::ModuleOp"> {
+def MutateExecutePlanPass
+    : Pass<"mutate-execute-plan", "::mlir::mutator::PlanModuleOp"> {
+  let summary = "Execute the plan's scheduled attribute primitives";
+  let description = [{
+    Interprets the plan bookkeeping (`entry`, `randomize` with candidate
+    admission and seeded shuffle, `max_steps`, `for_each` capped by the
+    plan's step budget) and directly executes `strategy.get_attribute`
+    (seeded draw of a value attribute) and `strategy.change_attribute`
+    (one-bit flip, invariant re-check, restore on failure) against the
+    bound target operations.
+  }];
+  let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
+}
+
+def SameSigSwapConvertPass : Pass<"same-sig-swap-convert", "::mlir::ModuleOp"> {
   let summary =
       "Swap a random operation with a same-signature operation from the module";
   let statistics =
@@ -68,7 +67,7 @@ def MutatorSameSigSwapPass : Pass<"mutator-same-sig-swap", "::mlir::ModuleOp"> {
   ];
 }
 
-def MutatorArithLawWalkPass : Pass<"mutator-arith-law-walk", "::mlir::ModuleOp"> {
+def ArithLawWalkConvertPass : Pass<"arith-law-walk-convert", "::mlir::ModuleOp"> {
   let summary = "Apply seeded arith law rewrites (law-walk strategy)";
   let statistics =
       [Statistic<"numAttempts", "num-attempts",

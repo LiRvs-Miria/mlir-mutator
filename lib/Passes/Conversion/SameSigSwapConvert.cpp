@@ -1,4 +1,4 @@
-//===- SameSigSwap.cpp - Same-sig-swap mutation pass skeleton -*- C++ -*-===//
+//===- SameSigSwapConvert.cpp - Same-sig-swap conversion --------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -12,18 +12,18 @@
 
 namespace mlir::mutator {
 
-#define GEN_PASS_DEF_MUTATORSAMESIGSWAPPASS
+#define GEN_PASS_DEF_SAMESIGSWAPCONVERTPASS
 #include "Passes/Passes.h.inc"
 
-struct MutatorSameSigSwapPass
-    : impl::MutatorSameSigSwapPassBase<MutatorSameSigSwapPass> {
-  using impl::MutatorSameSigSwapPassBase<
-      MutatorSameSigSwapPass>::MutatorSameSigSwapPassBase;
+struct SameSigSwapConvertPass
+    : impl::SameSigSwapConvertPassBase<SameSigSwapConvertPass> {
+  using impl::SameSigSwapConvertPassBase<
+      SameSigSwapConvertPass>::SameSigSwapConvertPassBase;
 
   void runOnOperation() override;
 };
 
-void MutatorSameSigSwapPass::runOnOperation() {
+void SameSigSwapConvertPass::runOnOperation() {
   // Framework skeleton: no strategy logic yet.
 }
 

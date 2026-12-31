@@ -243,11 +243,11 @@ module { func.func @f(%arg0: i64) -> i32 {
 
 // Budget 4 rewrites every admittable op in the shapes.
 bool runLawWalk(ModuleOp module, MLIRContext *context) {
-  mlir::mutator::MutatorArithLawWalkPassOptions options;
+  mlir::mutator::ArithLawWalkConvertPassOptions options;
   options.rngSeed = 42;
   options.maxSteps = 4;
   PassManager pm(context);
-  pm.addPass(mlir::mutator::createMutatorArithLawWalkPass(options));
+  pm.addPass(mlir::mutator::createArithLawWalkConvertPass(options));
   return succeeded(pm.run(module));
 }
 
@@ -330,11 +330,11 @@ TEST(ArithLawWalkTest, Statistics) {
   context.loadDialect<func::FuncDialect>();
   auto module = parseSourceString<ModuleOp>(lawShapes[0].module, &context);
   ASSERT_TRUE(module);
-  mlir::mutator::MutatorArithLawWalkPassOptions options;
+  mlir::mutator::ArithLawWalkConvertPassOptions options;
   options.rngSeed = 42;
   options.maxSteps = 3;
   PassManager pm(&context);
-  auto pass = mlir::mutator::createMutatorArithLawWalkPass(options);
+  auto pass = mlir::mutator::createArithLawWalkConvertPass(options);
   mlir::Pass *raw = pass.get();
   pm.addPass(std::move(pass));
   // Statistics are class-static and shared across pass instances in the

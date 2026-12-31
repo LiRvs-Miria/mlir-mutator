@@ -10,8 +10,6 @@
 
 #include "Dialect/Mutate/MutateOps.h"
 
-#include "mlir/IR/Matchers.h"
-
 #include "llvm/ADT/SmallVector.h"
 
 using namespace mlir;
@@ -22,28 +20,8 @@ using namespace mlir::mutator;
 
 namespace mlir::mutator {
 
-namespace {
-
-// Element-wise flips materialize one attribute per element.
-constexpr int64_t kMaxElementwiseDenseElements = 4096;
-
-/// Whether a seeded flip can apply to `attr` at all.
-bool isFlipableAttribute(Attribute attr) {
-  if (isa<IntegerAttr, FloatAttr>(attr))
-    return true;
-  if (auto denseAttr = dyn_cast<DenseTypedElementsAttr>(attr)) {
-    int64_t numElements = denseAttr.size();
-    if (numElements == 0)
-      return false;
-    return denseAttr.isSplat() || numElements <= kMaxElementwiseDenseElements;
-  }
-  return false;
-}
-
-} // namespace
-
 //===----------------------------------------------------------------------===//
-// Bitflip verification and admission.
+// Bitflip verification.
 //===----------------------------------------------------------------------===//
 
 LogicalResult BitflipOp::verify() {
@@ -53,19 +31,6 @@ LogicalResult BitflipOp::verify() {
   if (!arg || !isa_and_nonnull<ForEachOp>(arg.getOwner()->getParentOp()))
     return emitOpError("requires a mutate.for_each iteration handle");
   return success();
-}
-
-bool BitflipOp::admits(Operation *target) {
-  Attribute value;
-  if (!matchPattern(target, m_Constant(&value)))
-    return false;
-  if (!isFlipableAttribute(value))
-    return false;
-  // Constants may store their value under no attribute (e.g. in
-  // properties); only ops with a same-valued attribute are drawable.
-  return llvm::any_of(target->getAttrs(), [&](NamedAttribute attr) {
-    return attr.getValue() == value;
-  });
 }
 
 //===----------------------------------------------------------------------===//

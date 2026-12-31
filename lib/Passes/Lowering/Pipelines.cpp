@@ -15,7 +15,7 @@ using namespace mlir::mutator;
 namespace mlir::mutator {
 
 void buildLoweringPipeline(OpPassManager &pm) {
-  pm.addPass(createStrategyBitflipPass());
+  pm.addPass(createMutateExecutePlanPass());
 }
 
 } // namespace mlir::mutator

@@ -10,6 +10,7 @@
 #include "Dialect/Strategy/StrategyOps.h"
 #include "Mutator/MutationRegistry.h"
 #include "Mutator/RunMutation.h"
+#include "Passes/Lowering.h"
 #include "Passes/Passes.h"
 #include "Passes/Pipelines.h"
 
@@ -50,31 +51,31 @@ Operation *constantOp(TypedAttr value) {
 
 } // namespace
 
-TEST(BitflipAdmitTest, ConstantWithValueAttributeAdmits) {
+TEST(GetAttributeAdmitTest, ConstantWithValueAttributeAdmits) {
   auto value = IntegerAttr::get(IntegerType::get(&mutationContext(), 32), 1);
-  EXPECT_TRUE(BitflipOp::admits(constantOp(value)));
+  EXPECT_TRUE(admitsGetAttribute(constantOp(value)));
 }
 
-TEST(BitflipAdmitTest, EmptyDenseDoesNotAdmit) {
+TEST(GetAttributeAdmitTest, EmptyDenseDoesNotAdmit) {
   auto value = DenseElementsAttr::get(
       RankedTensorType::get({0}, IntegerType::get(&mutationContext(), 32)),
       llvm::ArrayRef<APInt>{});
-  EXPECT_FALSE(BitflipOp::admits(constantOp(value)));
+  EXPECT_FALSE(admitsGetAttribute(constantOp(value)));
 }
 
-TEST(BitflipAdmitTest, NonConstantDoesNotAdmit) {
+TEST(GetAttributeAdmitTest, NonConstantDoesNotAdmit) {
   MLIRContext &context = mutationContext();
   OpBuilder builder(&context);
   auto ret = func::ReturnOp::create(builder, UnknownLoc::get(&context));
-  EXPECT_FALSE(BitflipOp::admits(ret.getOperation()));
+  EXPECT_FALSE(admitsGetAttribute(ret.getOperation()));
 }
 
 namespace {
 
-/// Parses a plan with one pre-scheduled bitflip action over an entry
-/// holding `body`, and runs the bitflip conversion and lowering passes
-/// over it. Returns the owning module (the plan lives inside it), or an
-/// empty ref on failure.
+/// Parses a plan with one scheduled bitflip action over an entry
+/// holding `body`, and runs the bitflip conversion and plan execution
+/// passes over it. Returns the owning module (the plan lives inside it),
+/// or an empty ref on failure.
 OwningOpRef<ModuleOp> runBitflipPass(llvm::StringRef body) {
   MLIRContext &context = mutationContext();
   // Plain concatenation: formatv would treat the MLIR braces as format
@@ -91,10 +92,7 @@ OwningOpRef<ModuleOp> runBitflipPass(llvm::StringRef body) {
     %2 = mutate.max_steps : i64
     %3 = mutate.for_each %1, %2 : !mutate.op_list {
     ^bb0(%t: !mutate.op):
-      %4 = strategy.bitflip %t : !mutate.op {
-        %a = strategy.get_attribute %t : !strategy.attr
-        strategy.change_attribute %t, %a
-      }
+      %4 = strategy.bitflip %t : !mutate.op
     }
     %5 = mutate.rewrite %3, %0 : !mutate.entry
     %6 = mutate.check_mutated %5, %0 : !mutate.result
@@ -112,7 +110,7 @@ OwningOpRef<ModuleOp> runBitflipPass(llvm::StringRef body) {
   });
   PassManager pm(&context, PlanModuleOp::getOperationName());
   pm.addPass(createStrategyBitflipConvertPass());
-  pm.addPass(createStrategyBitflipPass());
+  pm.addPass(createMutateExecutePlanPass());
   if (!plan || failed(pm.run(plan)))
     return OwningOpRef<ModuleOp>();
   return module;
@@ -205,10 +203,7 @@ TEST(MutatePlanPipelineTest, ExecutesPreScheduledBitflip) {
     %2 = mutate.max_steps : i64
     %3 = mutate.for_each %1, %2 : !mutate.op_list {
     ^bb0(%t: !mutate.op):
-      %4 = strategy.bitflip %t : !mutate.op {
-        %a = strategy.get_attribute %t : !strategy.attr
-        strategy.change_attribute %t, %a
-      }
+      %4 = strategy.bitflip %t : !mutate.op
     }
     %5 = mutate.rewrite %3, %0 : !mutate.entry
     %6 = mutate.check_mutated %5, %0 : !mutate.result
@@ -251,7 +246,7 @@ TEST(MutatePlanPipelineTest, SchedulesAndExecutesBitflip) {
     sawGetAttribute |= isa<GetAttributeOp>(op);
     sawChangeAttribute |= isa<ChangeAttributeOp>(op);
   });
-  EXPECT_TRUE(sawBitflip);
+  EXPECT_FALSE(sawBitflip);
   EXPECT_TRUE(sawGetAttribute);
   EXPECT_TRUE(sawChangeAttribute);
 }
@@ -309,7 +304,7 @@ TEST(RunMutationPipelineTest, DefaultModulePipelineMutatesAndUnwraps) {
 TEST(RunMutationPipelineTest, TextPipelineWithPlanStagesMutates) {
   auto out = runWithPipelineText(
       "mutate-build-plan,mutate.module(mutate-implement,"
-      "strategy-bitflip-convert,strategy-bitflip),mutate-extract-result");
+      "strategy-bitflip-convert,mutate-execute-plan),mutate-extract-result");
   ASSERT_TRUE(succeeded(out));
   EXPECT_NE(out->find("262145"), std::string::npos) << *out;
   EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;
@@ -331,6 +326,28 @@ TEST(RunMutationPipelineTest, RegisteredPipelineWithSeedOption) {
   ASSERT_TRUE(succeeded(out));
   EXPECT_NE(out->find("33554433"), std::string::npos) << *out;
   EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;
+}
+
+TEST(RunMutationPipelineTest, ImplementEmitsRegionlessBitflipAction) {
+  auto out =
+      runWithPipelineText("mutate-build-plan,mutate.module(mutate-implement)");
+  ASSERT_TRUE(succeeded(out));
+  size_t pos = out->find("strategy.bitflip");
+  ASSERT_NE(pos, std::string::npos) << *out;
+  size_t lineEnd = out->find('\n', pos);
+  llvm::StringRef bitflipLine =
+      llvm::StringRef(*out).substr(pos, lineEnd - pos);
+  EXPECT_FALSE(bitflipLine.contains('{')) << bitflipLine.str();
+  EXPECT_EQ(out->find("strategy.get_attribute"), std::string::npos) << *out;
+}
+
+TEST(RunMutationPipelineTest, BitflipConvertRewritesToAttributePrimitives) {
+  auto out = runWithPipelineText("mutate-build-plan,mutate.module(mutate-"
+                                 "implement,strategy-bitflip-convert)");
+  ASSERT_TRUE(succeeded(out));
+  EXPECT_EQ(out->find("strategy.bitflip"), std::string::npos) << *out;
+  EXPECT_NE(out->find("strategy.get_attribute"), std::string::npos) << *out;
+  EXPECT_NE(out->find("strategy.change_attribute"), std::string::npos) << *out;
 }
 
 TEST(RunMutationPipelineTest, PlanStagePipelineRejectsSeedOption) {

@@ -40,8 +40,6 @@ struct MutateImplementPass
       OpBuilder builder(slot);
       auto action = BitflipOp::create(builder, slot.getLoc(),
                                       slot.getResult().getType(), slot.getOp());
-      // SizedRegion<1> requires one block; conversion fills the program.
-      action.getBody().emplaceBlock();
       slot.getResult().replaceAllUsesWith(action.getResult());
       slot->erase();
     }

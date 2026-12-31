@@ -42,7 +42,7 @@ void buildTransformPipeline(OpPassManager &pm);
 void buildConversionPipeline(OpPassManager &pm);
 
 /// Lowering stage over mutate.module: interprets the plan and executes
-/// scheduled actions. Expects a PlanModuleOp pass manager.
+/// its scheduled attribute primitives. Expects a PlanModuleOp pass manager.
 void buildLoweringPipeline(OpPassManager &pm);
 
 void registerMutatorPipelines();
