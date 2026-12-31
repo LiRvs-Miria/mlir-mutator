@@ -94,13 +94,15 @@ LogicalResult runTool() {
   mlir::LogicalResult passManagerCLOptionsResult = mlir::success();
   auto out = mlir::mutator::runMutation<mlir::ModuleOp>(
       input->getBuffer(), options,
-      [&](mlir::PassManager &pm, const mlir::mutator::MutateOptions &) {
+      [&](mlir::PassManager &pm, const mlir::mutator::MutateOptions &options) {
         // Apply any generic pass manager command line options.
         passManagerCLOptionsResult = mlir::applyPassManagerCLOptions(pm);
         if (mlir::failed(passManagerCLOptionsResult))
           return;
-        mlir::mutator::buildMutationPipeline(
-            pm, mlir::mutator::MutationPipelineOptions{});
+        mlir::mutator::MutationPipelineOptions pipelineOptions;
+        pipelineOptions.rngSeed = options.rngSeed;
+        pipelineOptions.maxSteps = options.maxSteps;
+        mlir::mutator::buildMutationPipeline(pm, pipelineOptions);
       });
   if (mlir::failed(passManagerCLOptionsResult))
     return failure();

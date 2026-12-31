@@ -1,4 +1,4 @@
-//===- Pipelines.cpp - Mutation pipeline builder ---------------*- C++ -*-===//
+//===- Pipelines.cpp - Mutation pipelines -----------------------*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -7,6 +7,8 @@
 //===----------------------------------------------------------------------===//
 
 #include "Passes/Pipelines.h"
+#include "Dialect/Mutate/MutateOps.h"
+#include "Passes/Passes.h"
 
 #include "mlir/Pass/PassRegistry.h"
 
@@ -15,28 +17,36 @@ using namespace mlir::mutator;
 
 namespace mlir::mutator {
 
-//===----------------------------------------------------------------------===//
-// Pipeline builder.
-//===----------------------------------------------------------------------===//
-
 void buildMutationPipeline(OpPassManager &pm,
                            const MutationPipelineOptions &options) {
-  // Pipeline-level knobs land here as strategy stages grow; the plan's
-  // own execution parameters live in the IR attributes.
-  (void)options;
-  buildTransformPipeline(pm);
-  buildConversionPipeline(pm);
-  buildLoweringPipeline(pm);
-}
+  MutateBuildPlanPassOptions buildOptions;
+  buildOptions.rngSeed = options.rngSeed;
+  buildOptions.maxSteps = options.maxSteps;
+  pm.addPass(createMutateBuildPlanPass(buildOptions));
 
-//===----------------------------------------------------------------------===//
-// Pipeline registration.
-//===----------------------------------------------------------------------===//
+  // Share one nested manager so all plan stages run before extraction.
+  OpPassManager &planPM = pm.nest<PlanModuleOp>();
+  buildTransformPipeline(planPM);
+  buildConversionPipeline(planPM);
+  buildLoweringPipeline(planPM);
+
+  pm.addPass(createMutateExtractResultPass());
+}
 
 void registerMutatorPipelines() {
   PassPipelineRegistration<MutationPipelineOptions>(
-      "mutate-plan", "Run the mutation plan: scheduling, conversion, lowering.",
+      "mutate-module",
+      "Build a mutation plan over a module, run the mutation stages, and "
+      "extract the resulting module.",
       buildMutationPipeline);
+  PassPipelineRegistration<>(
+      "mutate-plan",
+      "Run the plan stages on mutate.module: scheduling, conversion, lowering.",
+      [](OpPassManager &pm) {
+        buildTransformPipeline(pm);
+        buildConversionPipeline(pm);
+        buildLoweringPipeline(pm);
+      });
 }
 
 } // namespace mlir::mutator

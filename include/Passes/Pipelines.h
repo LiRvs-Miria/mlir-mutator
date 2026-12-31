@@ -12,25 +12,38 @@
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Pass/PassOptions.h"
 
+#include "llvm/Support/CommandLine.h"
+
+#include <cstdint>
+
 namespace mlir::mutator {
 
-/// Pipeline-level options for the mutation pipeline. Currently empty:
-/// the plan's execution parameters live in the IR attributes; future
-/// pass-specific parameters register here.
 struct MutationPipelineOptions
-    : public PassPipelineOptions<MutationPipelineOptions> {};
+    : public PassPipelineOptions<MutationPipelineOptions> {
+  PassOptions::Option<int64_t> rngSeed{
+      *this, "rng-seed", llvm::cl::desc("Seed for the mutation RNG"),
+      llvm::cl::init(0)};
+  PassOptions::Option<int64_t> maxSteps{
+      *this, "max-steps", llvm::cl::desc("Maximum steps per plan"),
+      llvm::cl::init(1)};
+};
 
-void buildTransformPipeline(OpPassManager &pm);
-void buildConversionPipeline(OpPassManager &pm);
-
-/// The lowering stage over mutate.module: interprets the plan and
-/// executes the scheduled actions as attribute value changes.
-void buildLoweringPipeline(OpPassManager &pm);
-
-/// The one mutation pipeline builder: the plan path over mutate.module;
-/// consumed by the `mutate-plan` pipeline and the --mutate entry.
+/// The full mutation pipeline over builtin.module: builds the plan, runs
+/// the transform, conversion, and lowering stages on the nested
+/// mutate.module, and extracts the resulting module. Registered as
+/// `mutate-module`.
 void buildMutationPipeline(OpPassManager &pm,
                            const MutationPipelineOptions &options);
+
+/// Transform stage over mutate.module; expects a PlanModuleOp pass manager.
+void buildTransformPipeline(OpPassManager &pm);
+
+/// Conversion stage over mutate.module; expects a PlanModuleOp pass manager.
+void buildConversionPipeline(OpPassManager &pm);
+
+/// Lowering stage over mutate.module: interprets the plan and executes
+/// scheduled actions. Expects a PlanModuleOp pass manager.
+void buildLoweringPipeline(OpPassManager &pm);
 
 void registerMutatorPipelines();
 

@@ -9,6 +9,7 @@
 #include "Dialect/Mutate/MutateOps.h"
 #include "Dialect/Strategy/StrategyOps.h"
 #include "Mutator/MutationRegistry.h"
+#include "Mutator/RunMutation.h"
 #include "Passes/Passes.h"
 #include "Passes/Pipelines.h"
 
@@ -27,9 +28,11 @@
 #include "mlir/IR/OwningOpRef.h"
 #include "mlir/Parser/Parser.h"
 #include "mlir/Pass/PassManager.h"
+#include "mlir/Pass/PassRegistry.h"
 
 #include "llvm/ADT/APInt.h"
 #include "llvm/ADT/SmallVector.h"
+#include "llvm/Support/raw_ostream.h"
 
 using namespace mlir;
 using namespace mlir::mutator;
@@ -153,9 +156,9 @@ TEST(StrategyBitflipTest, NonConstantAttrsUntouched) {
 
 namespace {
 
-/// Parses a module containing a plan and runs the full `mutate-plan`
-/// pipeline over the plan. Returns the owning module, or an empty ref if
-/// parsing or the pipeline fails.
+/// Parses a module containing a plan and runs the plan stages (scheduling,
+/// conversion, lowering) over the plan. Returns the owning module, or an
+/// empty ref if parsing or the pipeline fails.
 OwningOpRef<ModuleOp> runMutationPlan(llvm::StringRef text) {
   MLIRContext &context = mutationContext();
   auto module = parseSourceString<ModuleOp>(
@@ -168,7 +171,9 @@ OwningOpRef<ModuleOp> runMutationPlan(llvm::StringRef text) {
     return WalkResult::interrupt();
   });
   PassManager pm(&context, PlanModuleOp::getOperationName());
-  buildMutationPipeline(pm, MutationPipelineOptions{});
+  buildTransformPipeline(pm);
+  buildConversionPipeline(pm);
+  buildLoweringPipeline(pm);
   if (!plan || failed(pm.run(plan)))
     return OwningOpRef<ModuleOp>();
   return module;
@@ -249,4 +254,93 @@ TEST(MutatePlanPipelineTest, SchedulesAndExecutesBitflip) {
   EXPECT_TRUE(sawBitflip);
   EXPECT_TRUE(sawGetAttribute);
   EXPECT_TRUE(sawChangeAttribute);
+}
+
+namespace {
+
+constexpr llvm::StringLiteral inputConstantModule = R"mlir(module {
+  func.func @f(%arg0: i32) -> i32 {
+    %1 = arith.constant 1 : i32
+    %2 = arith.addi %arg0, %1 : i32
+    return %2 : i32
+  }
+})mlir";
+
+void ensurePlanPassesRegistered() {
+  static const bool registered = [] {
+    registerMutatorPasses();
+    registerMutatorPipelines();
+    return true;
+  }();
+  (void)registered;
+}
+
+llvm::FailureOr<std::string> runWithPipelineText(llvm::StringRef pipelineText,
+                                                 unsigned rngSeed = 0) {
+  ensurePlanPassesRegistered();
+  MutateOptions options;
+  options.rngSeed = rngSeed;
+  options.maxSteps = 1;
+  return runMutation<ModuleOp>(
+      inputConstantModule, options,
+      [&](PassManager &pm, const MutateOptions &) {
+        ASSERT_TRUE(succeeded(parsePassPipeline(pipelineText, pm)));
+      });
+}
+
+} // namespace
+
+TEST(RunMutationPipelineTest, DefaultModulePipelineMutatesAndUnwraps) {
+  MutateOptions options;
+  options.rngSeed = 0;
+  auto out =
+      runMutation<ModuleOp>(inputConstantModule, options,
+                            [](PassManager &pm, const MutateOptions &opts) {
+                              MutationPipelineOptions pipelineOptions;
+                              pipelineOptions.rngSeed = opts.rngSeed;
+                              pipelineOptions.maxSteps = opts.maxSteps;
+                              buildMutationPipeline(pm, pipelineOptions);
+                            });
+  ASSERT_TRUE(succeeded(out));
+  EXPECT_NE(out->find("262145"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;
+}
+
+TEST(RunMutationPipelineTest, TextPipelineWithPlanStagesMutates) {
+  auto out = runWithPipelineText(
+      "mutate-build-plan,mutate.module(mutate-implement,"
+      "strategy-bitflip-convert,strategy-bitflip),mutate-extract-result");
+  ASSERT_TRUE(succeeded(out));
+  EXPECT_NE(out->find("262145"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;
+}
+
+TEST(RunMutationPipelineTest, OmittingLoweringPassSkipsMutation) {
+  // Build and extraction still run; only plan execution is skipped.
+  auto out =
+      runWithPipelineText("mutate-build-plan,mutate.module(mutate-implement,"
+                          "strategy-bitflip-convert),mutate-extract-result");
+  ASSERT_TRUE(succeeded(out));
+  EXPECT_EQ(out->find("262145"), std::string::npos) << *out;
+  EXPECT_NE(out->find("arith.constant 1"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;
+}
+
+TEST(RunMutationPipelineTest, RegisteredPipelineWithSeedOption) {
+  auto out = runWithPipelineText("mutate-module{rng-seed=42}", 42);
+  ASSERT_TRUE(succeeded(out));
+  EXPECT_NE(out->find("33554433"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;
+}
+
+TEST(RunMutationPipelineTest, PlanStagePipelineRejectsSeedOption) {
+  ensurePlanPassesRegistered();
+  MLIRContext context;
+  PassManager pm(&context, PlanModuleOp::getOperationName());
+  std::string err;
+  llvm::raw_string_ostream es(err);
+  EXPECT_TRUE(succeeded(parsePassPipeline("mutate-plan", pm, es)));
+  PassManager pmWithOptions(&context, PlanModuleOp::getOperationName());
+  EXPECT_TRUE(
+      failed(parsePassPipeline("mutate-plan{rng-seed=42}", pmWithOptions, es)));
 }

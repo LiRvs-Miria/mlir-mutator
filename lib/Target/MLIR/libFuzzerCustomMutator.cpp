@@ -56,8 +56,11 @@ LLVMFuzzerCustomMutator(std::uint8_t *Data, std::size_t Size,
   options.rngSeed = mutationRngSeed;
   auto out = mutator::runMutation<::mlir::ModuleOp>(
       str, options,
-      [](mlir::OpPassManager &pm, const mutator::MutateOptions &) {
-        mutator::buildMutationPipeline(pm, mutator::MutationPipelineOptions{});
+      [](mlir::OpPassManager &pm, const mutator::MutateOptions &options) {
+        mutator::MutationPipelineOptions pipelineOptions;
+        pipelineOptions.rngSeed = options.rngSeed;
+        pipelineOptions.maxSteps = options.maxSteps;
+        mutator::buildMutationPipeline(pm, pipelineOptions);
       });
   if (failed(out))
     return 0;

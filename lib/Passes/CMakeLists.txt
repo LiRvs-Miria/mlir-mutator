@@ -3,6 +3,8 @@ mlir_tablegen(Passes.h.inc -gen-pass-decls -name Mutator)
 add_public_tablegen_target(MutatorPassesIncGen)
 target_sources(MutatorCore PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Pipelines.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/MutateBuildPlan.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/MutateExtractResult.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Transform/Pipelines.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Transform/Implement.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Conversion/Bitflip.cpp

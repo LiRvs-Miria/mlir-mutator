@@ -32,17 +32,17 @@ struct MutateOptions {
   unsigned maxSteps = 1;
 };
 
-/// Adds the target's strategy passes to the pass manager. Borrowed, never
-/// stored.
+/// Builds the mutation pass pipeline on the root pass manager. Borrowed,
+/// never stored.
 using BuildPipelineFn =
     llvm::function_ref<void(mlir::PassManager &, const MutateOptions &)>;
 
-/// Parses the input as `RootOpTy` (with verification), wraps the root in
-/// a `mutate.module` plan over one `mutate.entry`, runs the bound
-/// pipeline over the plan, and returns the printed root. Not safe for
+/// Parses the input as `RootOpTy` (with verification), runs the pipeline
+/// built by `buildPipeline` on a pass manager anchored on `RootOpTy`, and
+/// returns the printed root without a trailing newline. Not safe for
 /// concurrent use; see the ownership contract in
 /// Mutator/MutationRegistry.h. Returns failure when the input does not
-/// parse.
+/// parse or the pipeline fails.
 template <typename RootOpTy>
 llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
                                          const MutateOptions &options,

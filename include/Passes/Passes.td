@@ -85,4 +85,33 @@ def MutatorArithLawWalkPass : Pass<"mutator-arith-law-walk", "::mlir::ModuleOp">
   ];
 }
 
+def MutateBuildPlanPass : Pass<"mutate-build-plan", "::mlir::ModuleOp"> {
+  let summary = "Wrap the input module into a mutation plan scaffold";
+  let description = [{
+    Wraps the input module body in a `builtin.module` inside one `mutate.entry`
+    of a `mutate.module` plan, and builds the strategy-agnostic scaffold
+    (`mutate.randomize`, `mutate.max_steps`, `mutate.for_each` over a
+    `mutate.schedule` slot, `mutate.rewrite`, `mutate.check_mutated`).
+  }];
+  let options = [
+    Option<"rngSeed", "rng-seed", "int64_t", /*default*/ "0",
+           "Seed for the mutation RNG">,
+    Option<"maxSteps", "max-steps", "int64_t", /*default*/ "1",
+           "Maximum steps per plan">,
+  ];
+  let dependentDialects = ["mutator::MutateDialect"];
+}
+
+def MutateExtractResultPass
+    : Pass<"mutate-extract-result", "::mlir::ModuleOp"> {
+  let summary = "Replace the plan wrapper with the entry module body";
+  let description = [{
+    Moves the operations of the `builtin.module` in the plan's `mutate.entry`
+    back into the enclosing module body and erases the `mutate.module`.
+    Fails if the module body does not hold exactly one `mutate.module` or the
+    entry does not hold one `builtin.module`.
+  }];
+  let dependentDialects = ["mutator::MutateDialect"];
+}
+
 #endif // MUTATOR_STRATEGIES_PASSES
