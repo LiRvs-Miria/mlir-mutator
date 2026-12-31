@@ -35,7 +35,7 @@ struct MutateOptions {
 /// Adds the target's strategy passes to the pass manager. Borrowed, never
 /// stored.
 using BuildPipelineFn =
-    llvm::function_ref<void(mlir::OpPassManager &, const MutateOptions &)>;
+    llvm::function_ref<void(mlir::PassManager &, const MutateOptions &)>;
 
 /// Parses the input as `RootOpTy` (with verification), wraps the root in
 /// a `mutate.module` plan over one `mutate.entry`, runs the bound

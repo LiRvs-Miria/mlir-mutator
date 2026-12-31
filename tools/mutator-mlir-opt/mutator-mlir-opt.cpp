@@ -8,6 +8,7 @@
 
 #include "Mutator/MutationRegistry.h"
 #include "Mutator/RunMutation.h"
+#include "Passes/Passes.h"
 #include "Passes/Pipelines.h"
 
 #include "mlir/Support/FileUtilities.h"
@@ -90,12 +91,19 @@ LogicalResult runTool() {
   options.rngSeed = MutationRngSeed;
   options.maxSteps = MutationMaxSteps;
 
+  mlir::LogicalResult passManagerCLOptionsResult = mlir::success();
   auto out = mlir::mutator::runMutation<mlir::ModuleOp>(
       input->getBuffer(), options,
-      [](mlir::OpPassManager &pm, const mlir::mutator::MutateOptions &) {
+      [&](mlir::PassManager &pm, const mlir::mutator::MutateOptions &) {
+        // Apply any generic pass manager command line options.
+        passManagerCLOptionsResult = mlir::applyPassManagerCLOptions(pm);
+        if (mlir::failed(passManagerCLOptionsResult))
+          return;
         mlir::mutator::buildMutationPipeline(
             pm, mlir::mutator::MutationPipelineOptions{});
       });
+  if (mlir::failed(passManagerCLOptionsResult))
+    return failure();
   if (failed(out)) {
     llvm::errs() << "mutator-mlir-opt: input does not parse as MLIR\n";
     return failure();
@@ -113,6 +121,8 @@ int main(int argc, char **argv) {
   enableStatsPrinting();
 
   llvm::cl::HideUnrelatedOptions(mutatorCategory);
+  mlir::mutator::registerMutatorPasses();
+  mlir::registerPassManagerCLOptions();
   llvm::cl::ParseCommandLineOptions(argc, argv, "mutator-mlir-opt\n");
 
   return asMainReturnCode(runTool());

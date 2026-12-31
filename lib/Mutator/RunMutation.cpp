@@ -41,10 +41,9 @@ public:
 } // namespace
 
 template <typename RootOpTy>
-llvm::FailureOr<std::string> runMutation(
-    llvm::StringRef input, const MutateOptions &options,
-    llvm::function_ref<void(mlir::OpPassManager &, const MutateOptions &)>
-        buildPipeline) {
+llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
+                                         const MutateOptions &options,
+                                         BuildPipelineFn buildPipeline) {
   MLIRContext &context = mutationContext();
 
   // Gate parsing on verification so in-tree and hook paths agree: every root
@@ -109,9 +108,9 @@ llvm::FailureOr<std::string> runMutation(
 }
 
 // One explicit instantiation per supported input root.
-template llvm::FailureOr<std::string> runMutation<::mlir::ModuleOp>(
-    llvm::StringRef input, const MutateOptions &options,
-    llvm::function_ref<void(mlir::OpPassManager &, const MutateOptions &)>
-        buildPipeline);
+template llvm::FailureOr<std::string>
+runMutation<::mlir::ModuleOp>(llvm::StringRef input,
+                              const MutateOptions &options,
+                              BuildPipelineFn buildPipeline);
 
 } // namespace mlir::mutator
