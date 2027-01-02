@@ -11,6 +11,7 @@
 
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OwningOpRef.h"
+#include "mlir/IR/Verifier.h"
 #include "mlir/Parser/Parser.h"
 #include "mlir/Pass/PassInstrumentation.h"
 #include "mlir/Pass/PassManager.h"
@@ -35,23 +36,30 @@ public:
 
 } // namespace
 
-template <typename RootOpTy>
+std::unique_ptr<mlir::PassInstrumentation>
+createMutationStatsInstrumentation() {
+  return std::make_unique<MutationStatsInstrumentation>();
+}
+
 llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
-                                         const MutateOptions &options,
+                                         const MutationPipelineOptions &options,
                                          BuildPipelineFn buildPipeline) {
   MLIRContext &context = mutationContext();
 
   // Gate parsing on verification so in-tree and hook paths agree: every root
   // handed to the mutation passes is already structurally valid.
   ParserConfig parserConfig(&context, /*verifyAfterParse=*/true);
-  auto root = mlir::parseSourceString<RootOpTy>(input, parserConfig);
+  auto root = mlir::parseSourceString<ModuleOp>(input, parserConfig);
   if (!root)
     return mlir::failure();
 
-  PassManager pm(&context, RootOpTy::getOperationName());
-  pm.addInstrumentation(std::make_unique<MutationStatsInstrumentation>());
+  PassManager pm(&context, root->getOperation()->getName().getStringRef());
+  pm.enableVerifier(true);
+  pm.addInstrumentation(createMutationStatsInstrumentation());
   buildPipeline(pm, options);
   if (failed(pm.run(root->getOperation())))
+    return mlir::failure();
+  if (failed(mlir::verify(root->getOperation())))
     return mlir::failure();
 
   std::string out;
@@ -63,11 +71,5 @@ llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
     out.pop_back();
   return out;
 }
-
-// One explicit instantiation per supported input root.
-template llvm::FailureOr<std::string>
-runMutation<::mlir::ModuleOp>(llvm::StringRef input,
-                              const MutateOptions &options,
-                              BuildPipelineFn buildPipeline);
 
 } // namespace mlir::mutator

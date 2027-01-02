@@ -1,25 +1,8 @@
-//===- MutationRegistry.h - Process-wide mutation registry -------------*- C++
-//-*-===//
+//===- MutationRegistry.h - Process-wide mutation registry -----*- C++ -*-===//
 //
 // This file is licensed under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-//
-//===----------------------------------------------------------------------===//
-//
-// Ownership contract for the mutator's process-wide state:
-//
-// - One MLIRContext per process, built by mutationContext() on first use.
-//   It lives until process exit and is never destructed, so its address is
-//   stable for the lifetime of the process. It must not be called during
-//   the static initialization of other globals.
-// - Multithreading is disabled on it. mutate() and everything in this
-//   header are not safe for concurrent use; callers must serialize.
-// - mutationContext() returns a non-const reference because MLIR building
-//   and parsing APIs require one; do not treat mutability as permission to
-//   reconfigure the shared context.
-// - One MutationStatsCollector per process via mutationStatsCollector();
-//   every mutate() call feeds its counters.
 //
 //===----------------------------------------------------------------------===//
 
@@ -33,17 +16,24 @@
 #include "llvm/Support/raw_ostream.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
+
+namespace mlir {
+class PassInstrumentation;
+}
 
 namespace mlir::mutator {
 
 MLIRContext &mutationContext();
 
+/// Sorted names of non-terminator ZeroRegions operations across registered
+/// dialects (loads all available dialects on first call).
 const std::vector<std::string> &mutationRegistry();
 
-/// Aggregated mutation strategy counters over every mutate() call made by
-/// this process. Zero unless the build compiles LLVM statistics in.
+/// Aggregated mutation strategy counters over mutation runs made by this
+/// process. Zero unless the build compiles LLVM statistics in.
 struct MutationStats {
   std::uint64_t attempts = 0;
   std::uint64_t hits = 0;
@@ -69,6 +59,10 @@ private:
 };
 
 MutationStatsCollector &mutationStatsCollector();
+
+/// Instrumentation feeding executed passes' mutation statistics into
+/// mutationStatsCollector().
+std::unique_ptr<mlir::PassInstrumentation> createMutationStatsInstrumentation();
 
 } // namespace mlir::mutator
 

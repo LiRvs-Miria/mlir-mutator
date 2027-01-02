@@ -30,16 +30,15 @@
 namespace mlir::mutator {
 
 MLIRContext &mutationContext() {
-  static std::unique_ptr<MLIRContext> context = [] {
+  // Intentionally leaked; dialects are loaded lazily.
+  static MLIRContext *context = [] {
     llvm::EnableStatistics(/*DoPrintOnExit=*/false);
     DialectRegistry registry;
     registerAllDialects(registry);
     registry.insert<MutateDialect>();
     registry.insert<StrategyDialect>();
-    auto ctx = std::make_unique<MLIRContext>(registry);
+    auto *ctx = new MLIRContext(registry);
     ctx->disableMultithreading();
-    ctx->getDiagEngine().registerHandler([](Diagnostic &) {});
-    ctx->loadAllAvailableDialects();
     return ctx;
   }();
   return *context;
@@ -50,11 +49,14 @@ const std::vector<std::string> &mutationRegistry() {
   // Sorted because the registry iteration order varies between processes.
   static const std::vector<std::string> pool = [] {
     MLIRContext &context = mutationContext();
+    // getRegisteredOperations() only lists ops of already loaded dialects.
+    context.loadAllAvailableDialects();
 
     std::vector<std::string> names;
     for (const RegisteredOperationName &name :
          context.getRegisteredOperations())
-      if (name.hasTrait<OpTrait::ZeroRegions>())
+      if (name.hasTrait<OpTrait::ZeroRegions>() &&
+          !name.hasTrait<OpTrait::IsTerminator>())
         names.push_back(name.getStringRef().str());
     std::sort(names.begin(), names.end());
     return names;

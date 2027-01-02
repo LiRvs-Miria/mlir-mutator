@@ -8,6 +8,7 @@
 
 #include "Dialect/Strategy/StrategyOps.h"
 
+#include "Dialect/Mutate/MutateEffects.h"
 #include "Dialect/Mutate/MutateOps.h"
 
 #include "llvm/ADT/SmallVector.h"
@@ -25,39 +26,37 @@ namespace mlir::mutator {
 //===----------------------------------------------------------------------===//
 
 LogicalResult BitflipOp::verify() {
-  // Target selection happens at execution time; the verifier can only
-  // check that the target is a for_each iteration handle.
+  // Also require the operand to be this for_each's iteration block argument.
   auto arg = dyn_cast<BlockArgument>(getOp());
-  if (!arg || !isa_and_nonnull<ForEachOp>(arg.getOwner()->getParentOp()))
+  if (!arg || arg.getOwner() != getOperation()->getBlock() ||
+      !isa<ForEachOp>(arg.getOwner()->getParentOp()))
     return emitOpError("requires a mutate.for_each iteration handle");
   return success();
 }
 
 //===----------------------------------------------------------------------===//
-// Memory effects: reads and writes on the handles, an unassociated write
-// for the payload (after the transform dialect).
+// Memory effects on handles and on the payload IR resource.
 //===----------------------------------------------------------------------===//
 
 void BitflipOp::getEffects(
-    llvm::SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
-  effects.emplace_back(MemoryEffects::Read::get(), &getOpMutable());
-  effects.emplace_back(MemoryEffects::Write::get(),
-                       getOperation()->getResult(0));
-  effects.emplace_back(MemoryEffects::Write::get());
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(MutableArrayRef<OpOperand>(&getOpMutable(), 1), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  modifiesPayload(effects);
 }
 
 void GetAttributeOp::getEffects(
-    llvm::SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
-  effects.emplace_back(MemoryEffects::Read::get(), &getOpMutable());
-  effects.emplace_back(MemoryEffects::Write::get(),
-                       getOperation()->getResult(0));
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(MutableArrayRef<OpOperand>(&getOpMutable(), 1), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  onlyReadsPayload(effects);
+  modifiesHandleBindings(effects);
 }
 
 void ChangeAttributeOp::getEffects(
-    llvm::SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
-  effects.emplace_back(MemoryEffects::Read::get(), &getOpMutable());
-  effects.emplace_back(MemoryEffects::Read::get(), &getAttrMutable());
-  effects.emplace_back(MemoryEffects::Write::get());
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(getOperation()->getOpOperands(), effects);
+  modifiesPayload(effects);
 }
 
 } // namespace mlir::mutator

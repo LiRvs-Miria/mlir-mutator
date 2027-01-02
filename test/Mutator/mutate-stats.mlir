@@ -9,12 +9,12 @@ module {
 
 // REQUIRES: statistics
 
-// The aggregated block must stay well-formed for campaign log parsing;
-// values depend on the seed and input.
+// The input holds one flippable constant and max-steps defaults to 1, so
+// the plan commits exactly one edit.
 // CHECK: ==={{[-]+}}===
 // CHECK: ... Mutation Statistics ...
 // CHECK: ==={{[-]+}}===
-// CHECK: {{[0-9]+}} attempts - Number of mutation attempts
-// CHECK: {{[0-9]+}} hits - Number of successful mutations
-// CHECK: {{[0-9]+}} restores - Number of mutations restored
-// CHECK: hit-rate: {{[0-9]+\.[0-9]+}}% ({{[0-9]+}}/{{[0-9]+}})
+// CHECK: 1 attempts - Number of mutation attempts
+// CHECK: 1 hits - Number of successful mutations
+// CHECK: 0 restores - Number of mutations restored
+// CHECK: hit-rate: 100.00% (1/1)

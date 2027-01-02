@@ -28,7 +28,7 @@ class Mutate_Op<string mnemonic, list<Trait> traits = []> :
 // Not `Mutate_ModuleOp`: a `mutator::ModuleOp` class name would shadow
 // `::mlir::ModuleOp` across the tree (pass roots, engine roots).
 def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArguments,
-                                               NoTerminator, SingleBlock]> {
+                                               NoTerminator]> {
   let summary = "outer container of one mutation plan";
   let description = [{
     Wraps one whole mutation plan: a seeded, declarative pipeline over
@@ -51,7 +51,8 @@ def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArgume
       "`rng_seed` `=` $rng_seed (`max_steps` `=` $max_steps^)? $body attr-dict";
 }
 
-def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator, SingleBlock]> {
+def Mutate_EntryOp : Mutate_Op<"entry", [NoTerminator,
+                                        DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "an entry holding one fuzzing input module";
   let description = [{
     Wraps one fuzzing input in its single body region. The input itself is
@@ -73,7 +74,8 @@ def Mutate_EntryOp : Mutate_Op<"entry", [Pure, NoTerminator, SingleBlock]> {
   let hasVerifier = 1;
 }
 
-def Mutate_ScheduleOp : Mutate_Op<"schedule", [Pure]> {
+def Mutate_ScheduleOp : Mutate_Op<"schedule",
+                                  [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "generic strategy scheduling slot of the plan chain";
   let description = [{
     Marks where the target operation gets handed to a strategy. The
@@ -91,7 +93,8 @@ def Mutate_ScheduleOp : Mutate_Op<"schedule", [Pure]> {
   let assemblyFormat = "$op attr-dict `:` type($result)";
 }
 
-def Mutate_RandomizeOp : Mutate_Op<"randomize", [Pure]> {
+def Mutate_RandomizeOp : Mutate_Op<"randomize",
+                                   [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "shuffle the entry's candidate operations";
   let description = [{
     Declares the uniform randomization over the candidate operations of
@@ -119,7 +122,8 @@ def Mutate_MaxStepsOp : Mutate_Op<"max_steps", [Pure]> {
   let assemblyFormat = "attr-dict `:` type($steps)";
 }
 
-def Mutate_ForEachOp : Mutate_Op<"for_each", [Pure, NoTerminator, SingleBlock]> {
+def Mutate_ForEachOp : Mutate_Op<"for_each", [NoTerminator,
+                                              DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "execute the body over the first bound candidates";
   let description = [{
     Binds the block argument to each of the first `bound` candidates of
@@ -138,13 +142,14 @@ def Mutate_ForEachOp : Mutate_Op<"for_each", [Pure, NoTerminator, SingleBlock]> 
   let assemblyFormat = "$list `,` $bound attr-dict `:` type($executed) $body";
 }
 
-def Mutate_RewriteOp : Mutate_Op<"rewrite", [Pure]> {
+def Mutate_RewriteOp : Mutate_Op<"rewrite",
+                                 [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "write the mutated operations back into their entry";
   let description = [{
-    Produces the entry value holding the mutated module: a functional
-    new value over the original entry. The executing pass realizes it
-    as an in-place update of the working copy; the new entry's `hash`
-    is the content digest of the new body.
+    Realizes the mutated operations on the entry's working module and
+    produces the resulting entry handle. The executing pass applies the
+    edits in place on the working copy; the resulting entry's content
+    digest reflects the updated body.
   }];
 
   let arguments = (ins Mutate_OpListType:$ops, Mutate_EntryType:$entry);
@@ -153,7 +158,8 @@ def Mutate_RewriteOp : Mutate_Op<"rewrite", [Pure]> {
   let assemblyFormat = "$ops `,` $entry attr-dict `:` type($result)";
 }
 
-def Mutate_CheckMutatedOp : Mutate_Op<"check_mutated", [Pure]> {
+def Mutate_CheckMutatedOp : Mutate_Op<"check_mutated",
+                                      [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "compare the rewritten entry against the original";
   let description = [{
     Compares the content digests of the rewritten entry and the

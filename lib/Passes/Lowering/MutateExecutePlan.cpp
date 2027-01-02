@@ -132,9 +132,14 @@ struct MutateExecutePlanPass
                                     "get_attribute");
                 return signalPassFailure();
               }
-              if (!executeChangeAttribute(targetIt->getSecond(), attrIt->second,
-                                          interp.getRng()))
+              ++numAttempts;
+              if (executeChangeAttribute(targetIt->getSecond(), attrIt->second,
+                                         interp.getRng())) {
+                ++numHits;
+              } else {
+                ++numRestores;
                 break;
+              }
             }
           }
         }

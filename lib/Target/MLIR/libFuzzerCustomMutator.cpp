@@ -10,6 +10,7 @@
 #include "Mutator/RunMutation.h"
 #include "Passes/Pipelines.h"
 
+#include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/DialectRegistry.h"
 #include "llvm/FuzzMutate/FuzzerCLI.h"
 #include "llvm/Support/CommandLine.h"
@@ -33,7 +34,11 @@ LLVMFuzzerCustomMutator(std::uint8_t *Data, std::size_t Size,
                         std::size_t MaxSize, unsigned mutationRngSeed) {
 #if LLVM_ENABLE_STATS
   // Register the statistics printer once, to dump stats when the process exits.
+  // Initialize errs() and the collector first so their lifetimes outlast the
+  // atexit handler under reverse-order static destruction.
   static const bool statsPrinterRegistered = [] {
+    (void)llvm::errs();
+    (void)mlir::mutator::mutationStatsCollector();
     atexit(+[] {
       if (MutatorStats)
         llvm::errs() << mlir::mutator::mutationStatsCollector().snapshot();
@@ -52,16 +57,18 @@ LLVMFuzzerCustomMutator(std::uint8_t *Data, std::size_t Size,
   if (str.starts_with("ML\xefR"))
     return 0;
 
-  mutator::MutateOptions options;
+  mutator::MutationPipelineOptions options;
   options.rngSeed = mutationRngSeed;
-  auto out = mutator::runMutation<::mlir::ModuleOp>(
-      str, options,
-      [](mlir::OpPassManager &pm, const mutator::MutateOptions &options) {
-        mutator::MutationPipelineOptions pipelineOptions;
-        pipelineOptions.rngSeed = options.rngSeed;
-        pipelineOptions.maxSteps = options.maxSteps;
-        mutator::buildMutationPipeline(pm, pipelineOptions);
-      });
+  // Expected rejections in fuzzing: silence diagnostics only for this call.
+  mlir::ScopedDiagnosticHandler silence(
+      &mutator::mutationContext(),
+      [](mlir::Diagnostic &) { return mlir::success(); });
+  auto out =
+      mutator::runMutation(str, options,
+                           [](mlir::PassManager &pm,
+                              const mutator::MutationPipelineOptions &options) {
+                             mutator::buildMutationPipeline(pm, options);
+                           });
   if (failed(out))
     return 0;
   if (MaxSize < out->size())

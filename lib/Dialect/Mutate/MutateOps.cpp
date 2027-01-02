@@ -9,10 +9,12 @@
 
 #include "Dialect/Mutate/MutateOps.h"
 
+#include "Dialect/Mutate/MutateEffects.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/RegionKindInterface.h"
 #include "mlir/IR/SymbolTable.h"
 #include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/SmallVector.h"
 
 using namespace mlir::mutator;
 
@@ -42,6 +44,55 @@ namespace mlir::mutator {
       !::mlir::isa<OpType>(body.getArgument(0).getType()))
     return emitOpError("expects the region argument to be a mutate.op handle");
   return ::mlir::success();
+}
+
+//===----------------------------------------------------------------------===//
+// Memory effects on plan handles and the payload IR resource.
+//===----------------------------------------------------------------------===//
+
+void EntryOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  producesHandles(getOperation()->getResults(), effects);
+  onlyReadsPayload(effects);
+  modifiesHandleBindings(effects);
+}
+
+void ScheduleOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(MutableArrayRef<OpOperand>(&getOpMutable(), 1), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  modifiesHandleBindings(effects);
+}
+
+void RandomizeOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(MutableArrayRef<OpOperand>(&getEntryMutable(), 1), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  onlyReadsPayload(effects);
+  modifiesHandleBindings(effects);
+}
+
+void ForEachOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(MutableArrayRef<OpOperand>(&getListMutable(), 1), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  modifiesHandleBindings(effects);
+  modifiesPayload(effects);
+}
+
+void RewriteOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(getOperation()->getOpOperands(), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  modifiesPayload(effects);
+}
+
+void CheckMutatedOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(getOperation()->getOpOperands(), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  onlyReadsPayload(effects);
+  modifiesHandleBindings(effects);
 }
 
 } // namespace mlir::mutator

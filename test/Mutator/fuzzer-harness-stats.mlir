@@ -5,10 +5,10 @@
 // RUN: FileCheck %s < %t.err
 
 // CHECK: ... Mutation Statistics ...
-// CHECK: attempts - Number of mutation attempts
-// CHECK: hits - Number of successful mutations
-// CHECK: restores - Number of mutations restored
-// CHECK: hit-rate: {{[0-9]+\.[0-9]+}}% ({{[0-9]+}}/{{[0-9]+}})
+// CHECK: 1 attempts - Number of mutation attempts
+// CHECK: 1 hits - Number of successful mutations
+// CHECK: 0 restores - Number of mutations restored
+// CHECK: hit-rate: 100.00% (1/1)
 
 module {
   func.func @f() {

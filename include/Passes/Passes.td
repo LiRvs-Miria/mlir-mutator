@@ -51,6 +51,11 @@ def MutateExecutePlanPass
     (one-bit flip, invariant re-check, restore on failure) against the
     bound target operations.
   }];
+  let statistics =
+      [Statistic<"numAttempts", "num-attempts", "Number of mutation attempts">,
+       Statistic<"numHits", "num-hits", "Number of successful mutations">,
+       Statistic<"numRestores", "num-restores",
+                 "Number of mutations reverted">];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
 

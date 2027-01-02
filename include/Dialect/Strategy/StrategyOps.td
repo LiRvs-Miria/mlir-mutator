@@ -24,14 +24,16 @@ class Strategy_Op<string mnemonic, list<Trait> traits = []> :
 // The action level: one op per strategy.
 
 def Strategy_BitflipOp :
-    Strategy_Op<"bitflip", [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
+    Strategy_Op<"bitflip", [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>,
+                            HasParent<"::mlir::mutator::ForEachOp">]> {
   let summary = "flip one value attribute of the selected constant-like op";
   let description = [{
     Declares the bitflip action over the target operation. The scheduling
     pass (`mutate-implement`) rewrites the plan slot into this op, and the
     conversion pass (`strategy-bitflip-convert`) rewrites it into its
     primitive program (`strategy.get_attribute` + `strategy.change_attribute`)
-    over the same target handle. The op itself does not touch the target.
+    over the same target handle, and flips one value attribute of the target
+    when executed.
   }];
 
   let arguments = (ins Mutate_OpType:$op);

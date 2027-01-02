@@ -11,6 +11,7 @@
 
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinTypes.h"
+#include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/Operation.h"
 
 #include "llvm/ADT/APFloat.h"
@@ -83,7 +84,14 @@ Attribute flipAttribute(Attribute attr, std::mt19937 &rng) {
 bool applyFlip(Operation *op, StringAttr name, Attribute original,
                Attribute flipped) {
   op->setAttr(name, flipped);
-  if (succeeded(op->getName().verifyInvariants(op)))
+  bool valid;
+  {
+    // Expected guard rejection: silence only this check's diagnostics.
+    ScopedDiagnosticHandler silence(op->getContext(),
+                                    [](Diagnostic &) { return success(); });
+    valid = succeeded(op->getName().verifyInvariants(op));
+  }
+  if (valid)
     return true;
   op->setAttr(name, original);
   return false;

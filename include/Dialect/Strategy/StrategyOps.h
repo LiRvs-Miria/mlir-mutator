@@ -13,6 +13,7 @@
 #include "mlir/IR/OpDefinition.h"
 #include "mlir/Interfaces/SideEffectInterfaces.h"
 
+#include "Dialect/Mutate/MutateOps.h"
 #include "Dialect/Mutate/MutateTypes.h"
 #include "Dialect/Strategy/StrategyDialect.h"
 #include "Dialect/Strategy/StrategyTypes.h"

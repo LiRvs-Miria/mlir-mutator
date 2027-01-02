@@ -11,7 +11,8 @@
 #include "Passes/Passes.h"
 
 #include "mlir/IR/PatternMatch.h"
-#include "mlir/Transforms/DialectConversion.h"
+#include "mlir/Rewrite/FrozenRewritePatternSet.h"
+#include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 
 using namespace mlir;
 using namespace mlir::mutator;
@@ -50,11 +51,17 @@ struct StrategyBitflipConvertPass
 
     RewritePatternSet patterns(&ctx);
     patterns.add<BitflipConvertPattern>(&ctx);
-    ConversionTarget target(ctx);
-    target.addLegalDialect<StrategyDialect>();
-    target.addIllegalOp<BitflipOp>();
-    if (failed(applyPartialConversion(getOperation(), target,
-                                      std::move(patterns))))
+    FrozenRewritePatternSet frozenPatterns(std::move(patterns));
+
+    // Restrict greedy rewriting to actions: running on the whole plan would
+    // DCE/CSE unused pure ops inside mutate.entry payload modules.
+    SmallVector<Operation *, 8> bitflips;
+    getOperation().walk(
+        [&](BitflipOp bitflip) { bitflips.push_back(bitflip.getOperation()); });
+
+    GreedyRewriteConfig config;
+    config.setRegionSimplificationLevel(GreedySimplifyRegionLevel::Disabled);
+    if (failed(applyOpPatternsGreedily(bitflips, frozenPatterns, config)))
       signalPassFailure();
   }
 };

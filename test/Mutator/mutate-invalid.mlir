@@ -2,4 +2,4 @@
 
 this is not mlir at all
 
-// ERR: does not parse as MLIR
+// ERR: error:

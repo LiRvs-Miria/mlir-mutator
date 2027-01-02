@@ -40,34 +40,40 @@ using namespace mlir::mutator;
 
 namespace {
 
-/// Builds a detached op holding `value` as its constant value attribute.
-Operation *constantOp(TypedAttr value) {
+/// Builds an owning ref to a detached op holding `value` as its constant
+/// value attribute.
+OwningOpRef<Operation *> constantOp(TypedAttr value) {
   MLIRContext &context = mutationContext();
+  context.loadDialect<arith::ArithDialect>();
   OpBuilder builder(&context);
   auto cst =
       arith::ConstantOp::create(builder, UnknownLoc::get(&context), value);
-  return cst.getOperation();
+  return OwningOpRef<Operation *>(cst.getOperation());
 }
 
 } // namespace
 
 TEST(GetAttributeAdmitTest, ConstantWithValueAttributeAdmits) {
   auto value = IntegerAttr::get(IntegerType::get(&mutationContext(), 32), 1);
-  EXPECT_TRUE(admitsGetAttribute(constantOp(value)));
+  auto op = constantOp(value);
+  EXPECT_TRUE(admitsGetAttribute(op.get()));
 }
 
 TEST(GetAttributeAdmitTest, EmptyDenseDoesNotAdmit) {
   auto value = DenseElementsAttr::get(
       RankedTensorType::get({0}, IntegerType::get(&mutationContext(), 32)),
       llvm::ArrayRef<APInt>{});
-  EXPECT_FALSE(admitsGetAttribute(constantOp(value)));
+  auto op = constantOp(value);
+  EXPECT_FALSE(admitsGetAttribute(op.get()));
 }
 
 TEST(GetAttributeAdmitTest, NonConstantDoesNotAdmit) {
   MLIRContext &context = mutationContext();
+  context.loadDialect<func::FuncDialect>();
   OpBuilder builder(&context);
-  auto ret = func::ReturnOp::create(builder, UnknownLoc::get(&context));
-  EXPECT_FALSE(admitsGetAttribute(ret.getOperation()));
+  OwningOpRef<Operation *> ret =
+      func::ReturnOp::create(builder, UnknownLoc::get(&context)).getOperation();
+  EXPECT_FALSE(admitsGetAttribute(ret.get()));
 }
 
 namespace {
@@ -273,29 +279,26 @@ void ensurePlanPassesRegistered() {
 llvm::FailureOr<std::string> runWithPipelineText(llvm::StringRef pipelineText,
                                                  unsigned rngSeed = 0) {
   ensurePlanPassesRegistered();
-  MutateOptions options;
+  MutationPipelineOptions options;
   options.rngSeed = rngSeed;
   options.maxSteps = 1;
-  return runMutation<ModuleOp>(
-      inputConstantModule, options,
-      [&](PassManager &pm, const MutateOptions &) {
-        ASSERT_TRUE(succeeded(parsePassPipeline(pipelineText, pm)));
-      });
+  return runMutation(inputConstantModule, options,
+                     [&](PassManager &pm, const MutationPipelineOptions &) {
+                       ASSERT_TRUE(
+                           succeeded(parsePassPipeline(pipelineText, pm)));
+                     });
 }
 
 } // namespace
 
 TEST(RunMutationPipelineTest, DefaultModulePipelineMutatesAndUnwraps) {
-  MutateOptions options;
+  MutationPipelineOptions options;
   options.rngSeed = 0;
   auto out =
-      runMutation<ModuleOp>(inputConstantModule, options,
-                            [](PassManager &pm, const MutateOptions &opts) {
-                              MutationPipelineOptions pipelineOptions;
-                              pipelineOptions.rngSeed = opts.rngSeed;
-                              pipelineOptions.maxSteps = opts.maxSteps;
-                              buildMutationPipeline(pm, pipelineOptions);
-                            });
+      runMutation(inputConstantModule, options,
+                  [](PassManager &pm, const MutationPipelineOptions &opts) {
+                    buildMutationPipeline(pm, opts);
+                  });
   ASSERT_TRUE(succeeded(out));
   EXPECT_NE(out->find("262145"), std::string::npos) << *out;
   EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;

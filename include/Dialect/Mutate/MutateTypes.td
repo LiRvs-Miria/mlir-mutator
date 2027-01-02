@@ -27,8 +27,9 @@ def Mutate_EntryType : Mutate_Type<"Entry", "entry"> {
     A handle to one fuzzing input represented as IR. The input itself is
     generic MLIR; the mutate dialect does not type its contents.
 
-    Value semantics: entries are immutable. Mutation ops produce new
-    entries; a registered entry is never modified in place.
+    Handle semantics: an entry value names one working module during plan
+    execution. Mutation acts on that working module through handles;
+    `hash` records the entry's initial content digest for the ledger.
 
     Type parameters carry no payload: entry identity lives in the `hash`
     attribute of the defining op, not in the type, so that the same type

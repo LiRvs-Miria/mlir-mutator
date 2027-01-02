@@ -172,7 +172,7 @@ const InvalidCase invalidCases[] = {
 }
 )mlir",
      "requires a mutate.for_each iteration handle"},
-    {"for-each-empty-region",
+    {"for-each-missing-iteration-handle",
      R"mlir(mutate.module rng_seed = 0 {
   %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
     builtin.module {}
@@ -180,6 +180,7 @@ const InvalidCase invalidCases[] = {
   %1 = mutate.randomize %0 : !mutate.op_list
   %2 = mutate.max_steps : i64
   %3 = mutate.for_each %1, %2 : !mutate.op_list {
+  ^bb0:
   }
 }
 )mlir",
