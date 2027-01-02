@@ -13,36 +13,53 @@ include "mlir/Pass/PassBase.td"
 
 def MutateImplementPass
     : Pass<"mutate-implement", "::mlir::mutator::PlanModuleOp"> {
-  let summary = "Populate and schedule the mutation plan";
+  let summary = "Populate the mutation plan with a strategy recipe";
   let description = [{
-    Populates the plan for the scheduling strategy selected by `strategy`:
-    - `bitflip` (default): builds the candidate scaffold
-      (`mutate.randomize`, `mutate.max_steps`, `mutate.for_each` over a
-      `mutate.schedule` slot, `mutate.rewrite`, `mutate.check_mutated`)
-      when the plan contains only its entry, and rewrites each
-      `mutate.schedule` slot into a `strategy.bitflip` action, which
-      `strategy-bitflip-convert` then lowers into primitive attribute
-      operations.
-    - `arith-law-walk`: emits one plan-level `mutate.apply_pass` leaf recipe
-      for `arith-law-walk-convert` over the entry payload module using the
-      plan's `max_steps` and `rng_seed`, and a `mutate.check_mutated`
-      comparing that entry with itself. `mutate.schedule` slots and unused
-      candidate scaffold operations are removed.
-    The lowering pass (`mutate-execute-plan`) interprets the resulting
-    plan.
+    Populates the plan for the scheduling strategy selected by `strategy`
+    with a plan-level `mutate.apply_pass` recipe over the entry payload
+    module and a `mutate.check_mutated` comparing that entry with itself
+    (execution draws from the plan's `max_steps` and `rng_seed`):
+    - `bitflip` (default): recipe name `"bitflip"`. Hand-written plans that
+      already contain top-level plan ops keep their body and have their
+      `mutate.schedule` slots rewritten to `strategy.bitflip` instead.
+    - `arith-law-walk`: recipe name `"arith-law-walk"`.
+
+    `mutate-recipe-convert` expands these recipes into plan primitives, and
+    the lowering pass (`mutate-execute-plan`) interprets the result.
   }];
   let options = [
     Option<"strategy", "strategy", "::mlir::mutator::SchedulingStrategy",
            /*default*/ "::mlir::mutator::SchedulingStrategy::Bitflip",
-           "Strategy used to fill schedule slots",
+           "Strategy recipe to emit for the plan",
            [{::llvm::cl::values(
              clEnumValN(::mlir::mutator::SchedulingStrategy::Bitflip, "bitflip",
-                        "Schedule bitflip attribute mutations"),
+                        "Emit the bitflip strategy recipe"),
              clEnumValN(::mlir::mutator::SchedulingStrategy::ArithLawWalk,
                         "arith-law-walk",
-                        "Schedule arith law-walk leaf pass recipe")
+                        "Emit the arith law-walk strategy recipe")
            )}]>,
   ];
+  let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
+}
+
+def MutateRecipeConvertPass
+    : Pass<"mutate-recipe-convert", "::mlir::mutator::PlanModuleOp"> {
+  let summary = "Expand strategy recipes into plan primitives";
+  let description = [{
+    Expands top-level `mutate.apply_pass` strategy recipes emitted by
+    `mutate-implement`:
+    - `"bitflip"` expands into the candidate scaffold (`mutate.randomize`,
+      `mutate.max_steps`, `mutate.for_each` over a `strategy.bitflip`
+      action) without `mutate.rewrite`; `strategy-bitflip-convert` then
+      lowers the action into attribute primitives.
+    - `"arith-law-walk"` expands into `max_steps` (from the plan's
+      `max_steps` attribute) pairs of `strategy.get_law` and
+      `strategy.apply_law` directly on the entry, with no candidate-list
+      scaffold.
+
+    Other `mutate.apply_pass` operations are left unchanged for
+    `mutate-execute-plan` to run on payload targets.
+  }];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
 
@@ -67,11 +84,13 @@ def MutateExecutePlanPass
     admission and seeded shuffle, `max_steps`, `for_each` over live
     candidates within the step budget, `rewrite` digest update, and
     `check_mutated` digest comparison recorded in `committed`) and executes
-    leaf actions: `strategy.get_attribute`/`strategy.change_attribute`
-    primitives (counted in this pass's statistics) and `mutate.apply_pass`
-    recipes (nested pipelines on payload targets, reported by the leaf
-    passes and restored from an entry snapshot on failure). Fails on
-    unlowered `mutate` or `strategy` plan operations (run scheduling and
+    primitives (`strategy.get_attribute`/`strategy.change_attribute`,
+    `strategy.get_law`/`strategy.apply_law`, counted in this pass's
+    statistics; `get_law` records the drawn law in `chosen` and `apply_law`
+    records its `outcome`) and remaining `mutate.apply_pass` operations
+    (registered pass/pipeline runs on payload targets, reported by the
+    leaf passes and restored from an entry snapshot on failure). Fails on
+    unlowered `mutate` or `strategy` plan operations (run recipe and action
     conversion passes first).
   }];
   let statistics =

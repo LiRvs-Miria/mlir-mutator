@@ -15,6 +15,7 @@ using namespace mlir::mutator;
 namespace mlir::mutator {
 
 void buildConversionPipeline(OpPassManager &pm) {
+  pm.addPass(createMutateRecipeConvertPass());
   pm.addPass(createStrategyBitflipConvertPass());
 }
 

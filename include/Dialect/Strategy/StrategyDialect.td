@@ -19,10 +19,9 @@ def Strategy_Dialect : Dialect {
     let name = "strategy";
     let summary = "Mutation action vocabulary.";
     let description = [{
-        Mutation actions and their attribute primitives: the scheduling
-        pass rewrites a `mutate.schedule` slot into one action op from this
-        dialect, conversion rewrites the action into its attribute
-        primitives, and lowering executes those primitives.
+        Mutation actions and their primitives: conversion expands bitflip
+        actions into attribute primitives and law-walk recipes into law
+        primitives, and the plan lowering pass executes those primitives.
     }];
     let cppNamespace = "::mlir::mutator";
 

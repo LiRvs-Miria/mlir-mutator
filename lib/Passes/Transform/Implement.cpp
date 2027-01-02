@@ -29,65 +29,27 @@ struct MutateImplementPass
 
   void runOnOperation() override {
     PlanModuleOp plan = getOperation();
-    if (strategy.getValue() == SchedulingStrategy::ArithLawWalk) {
-      scheduleArithLawWalk(plan);
+    // Keep hand-written slot-based bitflip plans on their existing scaffold.
+    if (strategy.getValue() == SchedulingStrategy::Bitflip &&
+        hasNonEntryTopLevelOp(plan)) {
+      rewriteScheduleSlots(plan);
       return;
     }
-    scheduleBitflip(plan);
+    emitRecipe(plan);
   }
 
 private:
-  static ScheduleOp buildCandidateScaffold(PlanModuleOp plan, EntryOp entry) {
-    Block &body = plan.getBody().front();
-    OpBuilder builder = OpBuilder::atBlockEnd(&body);
-    MLIRContext *context = plan.getContext();
-    Location loc = plan.getLoc();
-
-    auto randomize = RandomizeOp::create(builder, loc, OpListType::get(context),
-                                         entry.getResult());
-    auto maxSteps = MaxStepsOp::create(builder, loc, builder.getI64Type());
-    auto forEach =
-        ForEachOp::create(builder, loc, OpListType::get(context),
-                          randomize.getOpList(), maxSteps.getSteps());
-    Block &forEachBody = forEach.getBody().emplaceBlock();
-    BlockArgument target = forEachBody.addArgument(OpType::get(context), loc);
-    // The slot consumes the iteration handle, which only dominates inside
-    // the for_each body.
-    OpBuilder loopBuilder = OpBuilder::atBlockEnd(&forEachBody);
-    auto slot =
-        ScheduleOp::create(loopBuilder, loc, OpType::get(context), target);
-    auto rewrite = RewriteOp::create(builder, loc, EntryType::get(context),
-                                     forEach.getExecuted(), entry.getResult());
-    CheckMutatedOp::create(builder, loc, ResultType::get(context),
-                           rewrite.getResult(), entry.getResult());
-    return slot;
+  static bool hasNonEntryTopLevelOp(PlanModuleOp plan) {
+    for (Operation &op : plan.getBody().front())
+      if (!isa<EntryOp>(op))
+        return true;
+    return false;
   }
 
-  void scheduleBitflip(PlanModuleOp plan) {
+  static void rewriteScheduleSlots(PlanModuleOp plan) {
     SmallVector<ScheduleOp> slots;
     plan.getBody().front().walk(
         [&](ScheduleOp slot) { slots.push_back(slot); });
-
-    if (slots.empty()) {
-      EntryOp entry;
-      bool hasNonEntryOp = false;
-      for (Operation &op : plan.getBody().front()) {
-        if (auto candidate = dyn_cast<EntryOp>(op)) {
-          if (!entry)
-            entry = candidate;
-        } else {
-          hasNonEntryOp = true;
-        }
-      }
-      if (!hasNonEntryOp) {
-        if (!entry) {
-          plan.emitOpError("bitflip strategy requires a mutate.entry");
-          return signalPassFailure();
-        }
-        slots.push_back(buildCandidateScaffold(plan, entry));
-      }
-    }
-
     for (ScheduleOp slot : slots) {
       OpBuilder builder(slot);
       auto action = BitflipOp::create(builder, slot.getLoc(),
@@ -97,7 +59,11 @@ private:
     }
   }
 
-  void scheduleArithLawWalk(PlanModuleOp plan) {
+  void emitRecipe(PlanModuleOp plan) {
+    StringRef recipeName =
+        strategy.getValue() == SchedulingStrategy::ArithLawWalk
+            ? "arith-law-walk"
+            : "bitflip";
     Block &body = plan.getBody().front();
     EntryOp entry;
     CheckMutatedOp check;
@@ -123,7 +89,7 @@ private:
     }
     body.walk([&](ScheduleOp slot) { slots.push_back(slot); });
     if (!entry) {
-      plan.emitOpError("arith-law-walk strategy requires a mutate.entry");
+      plan.emitOpError(Twine(recipeName) + " strategy requires a mutate.entry");
       return signalPassFailure();
     }
 
@@ -131,17 +97,11 @@ private:
       slot->erase();
 
     OpBuilder builder = check ? OpBuilder(check) : OpBuilder::atBlockEnd(&body);
-    SmallVector<NamedAttribute> optionAttrs = {
-        NamedAttribute(builder.getStringAttr("max-steps"),
-                       builder.getI64IntegerAttr(plan.getMaxSteps())),
-        NamedAttribute(builder.getStringAttr("rng-seed"),
-                       builder.getI64IntegerAttr(plan.getRngSeed())),
-    };
     ApplyPassOp::create(builder, plan.getLoc(), entry.getResult(),
-                        builder.getStringAttr("arith-law-walk-convert"),
-                        DictionaryAttr::get(plan.getContext(), optionAttrs));
+                        builder.getStringAttr(recipeName));
     if (check) {
       check.getMutatedMutable().assign(entry.getResult());
+      check.getOriginalMutable().assign(entry.getResult());
     } else {
       CheckMutatedOp::create(builder, plan.getLoc(),
                              ResultType::get(plan.getContext()),
@@ -149,7 +109,7 @@ private:
     }
 
     // Erase scaffold pieces left unused once the recipe targets the entry
-    // directly; leave any user ops with remaining uses or non-empty bodies.
+    // directly; leave plan ops that still have uses or non-empty bodies.
     for (RewriteOp rewrite : rewrites)
       if (rewrite.use_empty())
         rewrite.erase();

@@ -36,7 +36,7 @@ preservation with the Z/2^n evaluator.
 | Candidate collection | `ModuleOp::walk`, pre-order | walk order fixes op order — the determinism premise; ops are re-collected each step because `replaceOp` erases ops |
 | Selection | two-stage draw from the seeded RNG: an op uniformly, then a law uniformly from the laws that op admits | uniform at the op level: ops admitting more laws do not get extra weight |
 | Guard | patterns are legal by construction; `numRestores` stays 0 | the statistic remains as tripwire |
-| Rewriting | per-law `RewritePattern` (`LawPattern` subclasses) applied one drawn pattern at a time through `PatternApplicator` over a `FrozenRewritePatternSet` | conventional law units with MLIR pattern matching/notifications; the MLIR greedy driver/canonicalizer is not reused (see non-goals) |
+| Rewriting | per-law `OpRewritePattern` applied one drawn law at a time via `PatternRewriter` | conventional law units with MLIR pattern matching/notifications; the MLIR greedy driver/canonicalizer is not reused (see non-goals) |
 
 ## 4. Scope gates
 
@@ -110,25 +110,24 @@ def ArithLawWalkConvertPass : Pass<"arith-law-walk-convert", "::mlir::ModuleOp">
 ```
 
 Statistics and options follow `include/Passes/Passes.td` conventions.
-Patterns are held once per pass run in a `FrozenRewritePatternSet`
-with a `PatternApplicator` (`applyDefaultCostModel`); selection itself
-is driven by the pass's seeded loop, never by the applicator's greedy
-driver. Per step:
+The 18 laws live in a shared `ArithLawTable` (`lib/Passes/ArithLaws.cpp`,
+each an `OpRewritePattern` whose `debugName` identifies it and whose
+`matches` predicate drives pool admission); selection itself is driven by
+the pass's seeded loop. Per step:
 
 1. **Collect** — deterministic pre-order `ModuleOp::walk` gathering the
-   in-scope ops with the subset of laws from the frozen pattern set
+   in-scope ops with the subset of laws from `ArithLawTable`
    whose `matches(op)` predicate holds. Collected freshly each step
    (§3): a rewrite erases or replaces ops, so stale entries would
    dangle.
 2. **Draw** — two-stage sampling over the dependent pair space
    `(op, law)`: one op drawn uniformly from the pool, then one law
-   uniformly from `candidate.patterns` for that op.
-3. **Rewrite** — `applicator.matchAndRewrite(candidate.op, rewriter,
-   canApply)` applies only the drawn `LawPattern` on the drawn op,
-   with `canApply` matching pointer equality against `chosen`, so IR
-   is modified if and only if that law matches and rewrites it. Laws
-   are legal by construction; `numRestores` stays 0 and remains the
-   tripwire (incremented only if `matchAndRewrite` unexpectedly
+   uniformly from the laws admitted by that op.
+3. **Rewrite** — `ArithLawTable::apply` calls the drawn pattern's
+   `matchAndRewrite` with a `PatternRewriter` on the drawn op only,
+   so IR is modified if and only if that law matches and rewrites it.
+   Laws are legal by construction; `numRestores` stays 0 and remains
+   the tripwire (incremented only if `matchAndRewrite` unexpectedly
    returns failure).
 4. **Count and continue** — `numAttempts++` before each attempt, then
    `numHits++` on success (or `numRestores++` on failure); loop until
@@ -153,10 +152,10 @@ driver. Per step:
 | What | Where |
 |---|---|
 | Pass declaration | `include/Passes/Passes.td` (`ArithLawWalkConvertPass`, pass name `arith-law-walk-convert`, anchored on `::mlir::ModuleOp`) |
-| Pass implementation | `lib/Passes/Conversion/ArithLawWalkConvert.cpp` (`LawPattern` / `LawPatternFor` subclasses and `ArithLawWalkConvertPass`) |
+| Pass implementation | `lib/Passes/Conversion/ArithLawWalkConvert.cpp` (`ArithLawWalkConvertPass` driver); shared `OpRewritePattern` laws and `ArithLawTable` draw/apply helpers in `lib/Passes/ArithLaws.cpp` and `include/Passes/ArithLaws.h` (also used by `strategy.get_law`/`strategy.apply_law` execution in `lib/Passes/Lowering/MutateExecutePlan.cpp`) |
 | Registration | generated `registerMutatorPasses()` (`namespace mlir::mutator`), called from `tools/mutator-mlir-opt/mutator-mlir-opt.cpp` |
 | CLI invocation | `mutator-mlir-opt --pass-pipeline 'builtin.module(arith-law-walk-convert{rng-seed=...,max-steps=...})' %s` via `MlirOptMain` |
-| Pipeline / plan binding | opt-in via `mutate-implement{strategy=arith-law-walk}` or `mutate-module{strategy=arith-law-walk ...}`; not in the default `mutate-module` (`strategy=bitflip`) and not lowered per `mutate.schedule` slot — `mutate-implement` emits one plan-level `mutate.apply_pass` for `arith-law-walk-convert` over the entry followed by `mutate.check_mutated` on that entry, removing `mutate.schedule` slots and unused candidate scaffold ops |
+| Pipeline / plan binding | opt-in via `mutate-implement{strategy=arith-law-walk}` or `mutate-module{strategy=arith-law-walk ...}`; not in the default `mutate-module` (`strategy=bitflip`) — `mutate-implement` emits a top-level `mutate.apply_pass "arith-law-walk"` recipe plus `mutate.check_mutated` on the entry; `mutate-recipe-convert` unrolls it into plan `max_steps` pairs of `strategy.get_law`/`strategy.apply_law` on that entry (no `for_each`/`randomize`/`rewrite` scaffold); `mutate-execute-plan` interprets them with the plan RNG and records `chosen` and `outcome` on each pair |
 | gtest | `unittests/ArithLawWalkTest.cpp` (part of `MutatorTests`) |
 | lit fixtures | `test/Mutator/arith-law-*.mlir` (planned, see §7) |
 
@@ -164,18 +163,19 @@ driver. Per step:
 
 - No reuse of the MLIR greedy canonicalizer (`applyPatternsGreedily`)
   for selection: greedy worklist order and repeated folding have no
-  seed control and would break the walk's draw sequence. `PatternApplicator`
-  is used only to execute the one pattern the seed already chose.
+  seed control and would break the walk's draw sequence. `PatternRewriter`
+  is used only to execute the one law pattern the seed already chose.
 - No cross-language trace equality with the prototype (different PRNG,
   different candidate order). What must agree is the mutation
   contract; the offline evaluator spot-check is the reconciliation.
 - No `mutate.schedule` per-slot lowering and no `LLVMFuzzerCustomMutator`
   default-path inclusion, and no population dialect integration. Plan
   integration is opt-in only (`strategy` is an enum option taking
-  `arith-law-walk` or `bitflip`; `arith-law-walk` emits one plan-level
-  `mutate.apply_pass` targeting the entry module plus a
-  `mutate.check_mutated` on that entry, with no `for_each` candidate
-  scaffold). The default `mutate-module` pipeline (`strategy=bitflip`)
+  `arith-law-walk` or `bitflip`; `arith-law-walk` lowers through its
+  `mutate.apply_pass "arith-law-walk"` recipe into flat `max-steps` pairs
+  of `strategy.get_law`/`strategy.apply_law` plus `mutate.check_mutated`
+  on the entry, with no `for_each` candidate scaffold). The default
+  `mutate-module` pipeline (`strategy=bitflip`)
   and the libFuzzer hook keep bitflip scheduling; otherwise
   this pass runs explicitly via `--pass-pipeline` or pass registry lookup.
 - No `nsw`/`nuw` ops (skipped, §4); no vector forms; no other

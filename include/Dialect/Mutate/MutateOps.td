@@ -183,13 +183,18 @@ def Mutate_CheckMutatedOp : Mutate_Op<"check_mutated",
 
 def Mutate_ApplyPassOp : Mutate_Op<"apply_pass",
                                   [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
-  let summary = "apply a registered pass or pipeline to a payload target";
+  let summary = "request a strategy recipe or registered pass on a payload target";
   let description = [{
-    Runs the registered pass or pipeline named by `pass_name` with
-    `options` on the payload operation referenced by `target`. The
-    target must be inside an entry's payload module (or be that module
-    itself) and isolated from above; schedule operations are not valid
-    targets. The payload is modified in place.
+    Names a strategy recipe or a registered pass/pipeline to apply to the
+    payload operation referenced by `target` with `options`.
+    `mutate-recipe-convert` expands the strategy recipe names `"bitflip"`
+    and `"arith-law-walk"` into plan primitives (drawing step count and seed
+    from the enclosing plan's `max_steps` and `rng_seed`). Any remaining
+    `mutate.apply_pass` is executed by `mutate-execute-plan`: it runs the
+    registered pass or pipeline named by `pass_name` on `target`, which
+    must be inside an entry's payload module (or be that module itself)
+    and isolated from above; schedule operations are not valid targets.
+    The payload is modified in place.
   }];
 
   let arguments = (ins AnyTypeOf<[Mutate_EntryType, Mutate_OpType]>:$target,

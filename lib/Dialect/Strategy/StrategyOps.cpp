@@ -59,4 +59,18 @@ void ChangeAttributeOp::getEffects(
   modifiesPayload(effects);
 }
 
+void GetLawOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(MutableArrayRef<OpOperand>(&getEntryMutable(), 1), effects);
+  producesHandles(getOperation()->getResults(), effects);
+  onlyReadsPayload(effects);
+  modifiesHandleBindings(effects);
+}
+
+void ApplyLawOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(getOperation()->getOpOperands(), effects);
+  modifiesPayload(effects);
+}
+
 } // namespace mlir::mutator

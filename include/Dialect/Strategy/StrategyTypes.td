@@ -31,4 +31,14 @@ def Strategy_AttrType : Strategy_Type<"Attr", "attr"> {
   let assemblyFormat = "";
 }
 
+def Strategy_LawType : Strategy_Type<"Law", "law"> {
+  let summary = "a drawn law application handle";
+  let description = [{
+    Handle to one law application (a target operation and one matching law)
+    drawn from an entry by `strategy.get_law`; consumed by
+    `strategy.apply_law`. The type carries no payload.
+  }];
+  let assemblyFormat = "";
+}
+
 #endif // STRATEGY_TYPES

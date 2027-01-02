@@ -8,6 +8,7 @@
 
 #include "Dialect/Mutate/MutateOps.h"
 #include "Dialect/Strategy/StrategyOps.h"
+#include "Passes/ArithLaws.h"
 #include "Passes/Lowering.h"
 #include "Passes/Passes.h"
 
@@ -15,6 +16,7 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/OwningOpRef.h"
+#include "mlir/IR/PatternMatch.h"
 #include "mlir/IR/Verifier.h"
 #include "mlir/Pass/Pass.h"
 #include "mlir/Pass/PassManager.h"
@@ -31,6 +33,7 @@
 #include "llvm/Support/raw_ostream.h"
 
 #include <functional>
+#include <memory>
 #include <random>
 #include <string>
 
@@ -57,11 +60,18 @@ ExecStatus handleRewrite(Operation *op, PlanExecutionState &state);
 ExecStatus handleCheckMutated(Operation *op, PlanExecutionState &state);
 ExecStatus handleGetAttribute(Operation *op, PlanExecutionState &state);
 ExecStatus handleChangeAttribute(Operation *op, PlanExecutionState &state);
+ExecStatus handleGetLaw(Operation *op, PlanExecutionState &state);
+ExecStatus handleApplyLaw(Operation *op, PlanExecutionState &state);
 ExecStatus handleApplyPass(Operation *op, PlanExecutionState &state);
 
 struct EntryBinding {
   ModuleOp module;
   std::string digest;
+};
+
+struct LawBinding {
+  Operation *target;
+  const RewritePattern *law;
 };
 
 std::string computeDigest(ModuleOp module) {
@@ -95,9 +105,18 @@ struct PlanExecutionState {
   DenseMap<Value, uint64_t> steps;
   DenseMap<Value, Operation *> opHandles;
   DenseMap<Value, NamedAttribute> attrHandles;
+  DenseMap<Value, LawBinding> lawHandles;
 
   DenseSet<Operation *> liveOps;
   DenseMap<Operation *, OwningOpRef<ModuleOp>> snapshots;
+
+  ArithLawTable &getLawTable(MLIRContext *context) {
+    if (!lawTable)
+      lawTable = std::make_unique<ArithLawTable>(context);
+    return *lawTable;
+  }
+
+  std::unique_ptr<ArithLawTable> lawTable;
 
   void refreshLiveOps() {
     liveOps.clear();
@@ -160,6 +179,8 @@ ExecStatus dispatchOp(Operation *op, PlanExecutionState &state) {
       {CheckMutatedOp::getOperationName(), handleCheckMutated},
       {GetAttributeOp::getOperationName(), handleGetAttribute},
       {ChangeAttributeOp::getOperationName(), handleChangeAttribute},
+      {GetLawOp::getOperationName(), handleGetLaw},
+      {ApplyLawOp::getOperationName(), handleApplyLaw},
       {ApplyPassOp::getOperationName(), handleApplyPass},
   };
   auto it = handlers.find(op->getName().getStringRef());
@@ -317,6 +338,72 @@ ExecStatus handleChangeAttribute(Operation *op, PlanExecutionState &state) {
   }
   ++*state.numRestores;
   return ExecStatus::BreakIteration;
+}
+
+ExecStatus handleGetLaw(Operation *op, PlanExecutionState &state) {
+  auto getLaw = cast<GetLawOp>(op);
+  auto entryIt = state.entries.find(getLaw.getEntry());
+  if (entryIt == state.entries.end()) {
+    getLaw.emitOpError("entry is not bound");
+    return ExecStatus::Fail;
+  }
+  Operation *target = nullptr;
+  const RewritePattern *law =
+      state.getLawTable(op->getContext())
+          .draw(entryIt->getSecond().module, state.rng, target);
+  if (law) {
+    state.lawHandles[getLaw.getLaw()] = {target, law};
+    getLaw.setChosenAttr(
+        StringAttr::get(op->getContext(), law->getDebugName()));
+  } else {
+    state.lawHandles[getLaw.getLaw()] = {nullptr, nullptr};
+    getLaw.setChosenAttr(StringAttr());
+  }
+  return ExecStatus::Continue;
+}
+
+ExecStatus handleApplyLaw(Operation *op, PlanExecutionState &state) {
+  auto applyLaw = cast<ApplyLawOp>(op);
+  auto entryIt = state.entries.find(applyLaw.getEntry());
+  if (entryIt == state.entries.end()) {
+    applyLaw.emitOpError("entry is not bound");
+    return ExecStatus::Fail;
+  }
+  auto lawIt = state.lawHandles.find(applyLaw.getLaw());
+  if (lawIt == state.lawHandles.end()) {
+    applyLaw.emitOpError("law handle is not bound by any get_law");
+    return ExecStatus::Fail;
+  }
+
+  Operation *target = lawIt->getSecond().target;
+  const RewritePattern *law = lawIt->getSecond().law;
+  auto setOutcome = [&](StringRef outcome) {
+    applyLaw.setOutcomeAttr(StringAttr::get(op->getContext(), outcome));
+  };
+  if (!target || !law) {
+    setOutcome("exhausted");
+    return ExecStatus::Continue;
+  }
+  if (!state.isLive(target)) {
+    setOutcome("stale");
+    return ExecStatus::Continue;
+  }
+  if (!entryIt->getSecond().module->isAncestor(target)) {
+    applyLaw.emitOpError("drawn law target is outside the given entry module");
+    return ExecStatus::Fail;
+  }
+
+  ++*state.numAttempts;
+  if (ArithLawTable::apply(target, law)) {
+    ++*state.numHits;
+    setOutcome("hit");
+    // Law rewrites may erase or replace ops; drop dangling handle pointers.
+    state.refreshLiveOps();
+  } else {
+    ++*state.numRestores;
+    setOutcome("restored");
+  }
+  return ExecStatus::Continue;
 }
 
 std::string serializePassOptions(DictionaryAttr options) {

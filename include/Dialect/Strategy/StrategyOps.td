@@ -80,4 +80,44 @@ def Strategy_ChangeAttributeOp :
   let assemblyFormat = "$op `,` $attr attr-dict";
 }
 
+// Law primitives: law selection and application over an entry.
+
+def Strategy_GetLawOp :
+    Strategy_Op<"get_law",
+                [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
+  let summary = "draw one matching law application from an entry";
+  let description = [{
+    Draws a target operation inside `entry` that currently matches at
+    least one law together with one of its matching laws, both uniformly
+    under the plan seed, and binds the result handle to that pair. Records
+    the drawn law name in `chosen`; `chosen` is left unset when no law
+    matches in `entry`, in which case the handle denotes an exhausted draw.
+    Executed by the plan lowering pass.
+  }];
+
+  let arguments = (ins Mutate_EntryType:$entry, OptionalAttr<StrAttr>:$chosen);
+  let results = (outs Strategy_LawType:$law);
+
+  let assemblyFormat = "$entry (`chosen` `=` $chosen^)? attr-dict `:` type($law)";
+}
+
+def Strategy_ApplyLawOp :
+    Strategy_Op<"apply_law",
+                [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
+  let summary = "apply the drawn law on its target operation";
+  let description = [{
+    Applies the law bound to `law` to its drawn target operation inside
+    `entry` and records `outcome` as `"hit"` when the law rewrites the
+    target or `"restored"` when the rewrite does not apply. When `law`
+    denotes an exhausted draw (or its target is no longer live), performs
+    no rewrite and records `"exhausted"` (or `"stale"`) without counting a
+    mutation attempt. Executed by the plan lowering pass.
+  }];
+
+  let arguments = (ins Mutate_EntryType:$entry, Strategy_LawType:$law,
+                       OptionalAttr<StrAttr>:$outcome);
+
+  let assemblyFormat = "$entry `,` $law (`outcome` `=` $outcome^)? attr-dict";
+}
+
 #endif // STRATEGY_OPS

@@ -4,6 +4,7 @@
 // RUN: FileCheck %s --check-prefix=STATS < %t.err
 // RUN: mutator-mlir-opt --pass-pipeline='builtin.module(mutate-build-plan)' %s | FileCheck %s --check-prefix=BUILD
 // RUN: mutator-mlir-opt --pass-pipeline='builtin.module(mutate-build-plan,mutate.module(mutate-implement{strategy=arith-law-walk}))' %s | FileCheck %s --check-prefix=PLAN
+// RUN: mutator-mlir-opt --pass-pipeline='builtin.module(mutate-build-plan,mutate.module(mutate-implement{strategy=arith-law-walk},mutate-recipe-convert))' %s | FileCheck %s --check-prefix=CONVERT
 // RUN: not mutator-mlir-opt --pass-pipeline='builtin.module(mutate-module{strategy=bogus})' %s 2>&1 | FileCheck %s --check-prefix=BADSTRATEGY
 // RUN: not mutator-mlir-opt --pass-pipeline='builtin.module(mutate-build-plan,mutate.module(mutate-implement{strategy=bogus}))' %s 2>&1 | FileCheck %s --check-prefix=BADSTRATEGY
 
@@ -31,11 +32,18 @@
 // PLAN-NOT: mutate.for_each
 // PLAN-NOT: mutate.schedule
 // PLAN-NOT: mutate.rewrite
-// PLAN: mutate.apply_pass "arith-law-walk-convert" %[[ENTRY]] options = {"max-steps" = 1 : i64, "rng-seed" = 0 : i64} : !mutate.entry
+// PLAN: mutate.apply_pass "arith-law-walk" %[[ENTRY]] : !mutate.entry
 // PLAN-NEXT: %{{.+}} = mutate.check_mutated %[[ENTRY]], %[[ENTRY]] : !mutate.result
-// PLAN-NOT: mutate.randomize
-// PLAN-NOT: mutate.for_each
-// PLAN-NOT: mutate.rewrite
+
+// CONVERT-LABEL: mutate.module
+// CONVERT: %[[ENTRY:[0-9]+]] = mutate.entry
+// CONVERT-NOT: mutate.randomize
+// CONVERT-NOT: mutate.max_steps
+// CONVERT-NOT: mutate.for_each
+// CONVERT-NOT: mutate.apply_pass
+// CONVERT: %[[LAW:[0-9]+]] = strategy.get_law %[[ENTRY]] : !strategy.law
+// CONVERT-NEXT: strategy.apply_law %[[ENTRY]], %[[LAW]]{{$}}
+// CONVERT-NEXT: %{{.+}} = mutate.check_mutated %[[ENTRY]], %[[ENTRY]] : !mutate.result
 
 module {
   func.func @f(%arg0: i32, %arg1: i32) -> i32 {

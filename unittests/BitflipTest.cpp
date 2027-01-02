@@ -306,7 +306,7 @@ TEST(RunMutationPipelineTest, DefaultModulePipelineMutatesAndUnwraps) {
 
 TEST(RunMutationPipelineTest, TextPipelineWithPlanStagesMutates) {
   auto out = runWithPipelineText(
-      "mutate-build-plan,mutate.module(mutate-implement,"
+      "mutate-build-plan,mutate.module(mutate-implement,mutate-recipe-convert,"
       "strategy-bitflip-convert,mutate-execute-plan),mutate-extract-result");
   ASSERT_TRUE(succeeded(out));
   EXPECT_NE(out->find("262145"), std::string::npos) << *out;
@@ -314,10 +314,11 @@ TEST(RunMutationPipelineTest, TextPipelineWithPlanStagesMutates) {
 }
 
 TEST(RunMutationPipelineTest, OmittingLoweringPassSkipsMutation) {
-  // Build and extraction still run; only plan execution is skipped.
-  auto out =
-      runWithPipelineText("mutate-build-plan,mutate.module(mutate-implement,"
-                          "strategy-bitflip-convert),mutate-extract-result");
+  // Build, recipe expansion and extraction still run; only plan execution is
+  // skipped.
+  auto out = runWithPipelineText(
+      "mutate-build-plan,mutate.module(mutate-implement,mutate-recipe-convert,"
+      "strategy-bitflip-convert),mutate-extract-result");
   ASSERT_TRUE(succeeded(out));
   EXPECT_EQ(out->find("262145"), std::string::npos) << *out;
   EXPECT_NE(out->find("arith.constant 1"), std::string::npos) << *out;
@@ -331,23 +332,37 @@ TEST(RunMutationPipelineTest, RegisteredPipelineWithSeedOption) {
   EXPECT_EQ(out->find("mutate."), std::string::npos) << *out;
 }
 
-TEST(RunMutationPipelineTest, ImplementEmitsRegionlessBitflipAction) {
+TEST(RunMutationPipelineTest, ImplementEmitsBitflipRecipe) {
   auto out =
       runWithPipelineText("mutate-build-plan,mutate.module(mutate-implement)");
   ASSERT_TRUE(succeeded(out));
-  size_t pos = out->find("strategy.bitflip");
-  ASSERT_NE(pos, std::string::npos) << *out;
-  size_t lineEnd = out->find('\n', pos);
-  llvm::StringRef bitflipLine =
-      llvm::StringRef(*out).substr(pos, lineEnd - pos);
-  EXPECT_FALSE(bitflipLine.contains('{')) << bitflipLine.str();
+  EXPECT_NE(out->find("mutate.apply_pass \"bitflip\""), std::string::npos)
+      << *out;
+  EXPECT_EQ(out->find("options ="), std::string::npos) << *out;
+  EXPECT_NE(out->find("mutate.check_mutated"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("strategy.bitflip"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("strategy.get_attribute"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("mutate.for_each"), std::string::npos) << *out;
+}
+
+TEST(RunMutationPipelineTest, RecipeConvertExpandsBitflipCandidateScaffold) {
+  auto out = runWithPipelineText("mutate-build-plan,mutate.module(mutate-"
+                                 "implement,mutate-recipe-convert)");
+  ASSERT_TRUE(succeeded(out));
+  EXPECT_EQ(out->find("mutate.apply_pass"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("mutate.rewrite"), std::string::npos) << *out;
+  EXPECT_NE(out->find("mutate.randomize"), std::string::npos) << *out;
+  EXPECT_NE(out->find("mutate.for_each"), std::string::npos) << *out;
+  EXPECT_NE(out->find("strategy.bitflip"), std::string::npos) << *out;
   EXPECT_EQ(out->find("strategy.get_attribute"), std::string::npos) << *out;
 }
 
 TEST(RunMutationPipelineTest, BitflipConvertRewritesToAttributePrimitives) {
-  auto out = runWithPipelineText("mutate-build-plan,mutate.module(mutate-"
-                                 "implement,strategy-bitflip-convert)");
+  auto out = runWithPipelineText(
+      "mutate-build-plan,mutate.module(mutate-implement,mutate-recipe-convert,"
+      "strategy-bitflip-convert)");
   ASSERT_TRUE(succeeded(out));
+  EXPECT_EQ(out->find("mutate.apply_pass"), std::string::npos) << *out;
   EXPECT_EQ(out->find("strategy.bitflip"), std::string::npos) << *out;
   EXPECT_NE(out->find("strategy.get_attribute"), std::string::npos) << *out;
   EXPECT_NE(out->find("strategy.change_attribute"), std::string::npos) << *out;

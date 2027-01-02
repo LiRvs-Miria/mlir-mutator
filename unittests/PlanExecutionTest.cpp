@@ -595,7 +595,8 @@ TEST(PlanLivenessTest, CandidateDeletedMidBodyIsNotDereferencedByLaterOps) {
 #endif
 }
 
-TEST(MutateImplementStrategyTest, ArithLawWalkEmitsLeafRecipeAndExecutes) {
+TEST(MutateImplementStrategyTest,
+     ArithLawWalkLowersToLawPrimitivesAndExecutes) {
   auto module = parsePlanModule(R"mlir(module {
   mutate.module rng_seed = 11 max_steps = 3 {
     %0 = mutate.entry<hash = "5f1c8f4d0e2a"> {
@@ -633,20 +634,19 @@ TEST(MutateImplementStrategyTest, ArithLawWalkEmitsLeafRecipeAndExecutes) {
   PassManager pm(&mutationContext(), PlanModuleOp::getOperationName());
   pm.addInstrumentation(createMutationStatsInstrumentation());
   pm.addPass(createMutateImplementPass(implementOptions));
+  pm.addPass(createMutateRecipeConvertPass());
   pm.addPass(createStrategyBitflipConvertPass());
-  pm.addPass(createMutateExecutePlanPass());
+  auto executePass = createMutateExecutePlanPass();
+  Pass *rawExecute = executePass.get();
+  pm.addPass(std::move(executePass));
 
-  MutationStats before = mutationStatsCollector().snapshot();
+#if LLVM_ENABLE_STATS
+  unsigned attemptsBefore = statValue(*rawExecute, "num-attempts");
+  unsigned hitsBefore = statValue(*rawExecute, "num-hits");
+#endif
   ASSERT_TRUE(succeeded(pm.run(plan)));
-  MutationStats after = mutationStatsCollector().snapshot();
 
-  int applyCount = 0;
-  plan->walk([&](ApplyPassOp applyPass) {
-    ++applyCount;
-    EXPECT_EQ(applyPass.getPassName(), "arith-law-walk-convert");
-    EXPECT_EQ(applyPass.getTarget(), entryValue);
-  });
-  EXPECT_EQ(applyCount, 1);
+  plan->walk([&](ApplyPassOp) { FAIL() << "recipe was not consumed"; });
   plan->walk([&](ScheduleOp) { FAIL() << "schedule slot was not consumed"; });
   plan->walk(
       [&](RandomizeOp) { FAIL() << "randomize scaffold was not removed"; });
@@ -654,6 +654,21 @@ TEST(MutateImplementStrategyTest, ArithLawWalkEmitsLeafRecipeAndExecutes) {
       [&](MaxStepsOp) { FAIL() << "max_steps scaffold was not removed"; });
   plan->walk([&](ForEachOp) { FAIL() << "for_each scaffold was not removed"; });
   plan->walk([&](RewriteOp) { FAIL() << "rewrite scaffold was not removed"; });
+
+  SmallVector<GetLawOp> getLaws;
+  SmallVector<ApplyLawOp> applyLaws;
+  plan->walk([&](GetLawOp op) { getLaws.push_back(op); });
+  plan->walk([&](ApplyLawOp op) { applyLaws.push_back(op); });
+  ASSERT_EQ(getLaws.size(), 3u);
+  ASSERT_EQ(applyLaws.size(), 3u);
+  for (unsigned i = 0; i < 3; ++i) {
+    EXPECT_EQ(getLaws[i].getEntry(), entryValue);
+    EXPECT_EQ(applyLaws[i].getEntry(), entryValue);
+    EXPECT_EQ(applyLaws[i].getLaw(), getLaws[i].getLaw());
+    EXPECT_TRUE(getLaws[i].getChosen().has_value()) << "step " << i;
+    EXPECT_FALSE(getLaws[i].getChosen()->empty());
+    EXPECT_FALSE(applyLaws[i].getOutcome().value_or("").empty());
+  }
   CheckMutatedOp checkOp;
   plan->walk([&](CheckMutatedOp op) { checkOp = op; });
   ASSERT_TRUE(checkOp);
@@ -661,8 +676,8 @@ TEST(MutateImplementStrategyTest, ArithLawWalkEmitsLeafRecipeAndExecutes) {
   EXPECT_EQ(checkOp.getOriginal(), entryValue);
   EXPECT_TRUE(checkOp.getCommitted());
 #if LLVM_ENABLE_STATS
-  EXPECT_EQ(after.attempts - before.attempts, 3u);
-  EXPECT_EQ(after.hits - before.hits, 3u);
+  EXPECT_EQ(statValue(*rawExecute, "num-attempts") - attemptsBefore, 3u);
+  EXPECT_EQ(statValue(*rawExecute, "num-hits") - hitsBefore, 3u);
 #endif
 }
 
@@ -714,17 +729,152 @@ TEST(MutateImplementStrategyTest,
   ASSERT_EQ(topOps.size(), 3u);
   EXPECT_TRUE(isa<EntryOp>(topOps[0]));
   EXPECT_TRUE(isa<ApplyPassOp>(topOps[1]));
+  auto applyPass = dyn_cast<ApplyPassOp>(topOps[1]);
+  ASSERT_TRUE(applyPass);
+  EXPECT_EQ(applyPass.getPassName(), "arith-law-walk");
   auto check = dyn_cast<CheckMutatedOp>(topOps[2]);
   ASSERT_TRUE(check);
   EXPECT_EQ(check.getMutated(), entryValue);
   EXPECT_EQ(check.getOriginal(), entryValue);
   EXPECT_FALSE(check.getCommitted());
 
-  // Executing on the entry directly must mark committed without any rewrite
-  // handle or bound op list, and check_mutated %0, %0 must still compare the
-  // current working module against its initial digest.
-  ASSERT_TRUE(runExecutePlan(module.get()));
+  // Lowering the recipe unrolls max_steps law primitives on the entry directly;
+  // executing them marks committed via live digest comparison on %0 vs %0.
+  {
+    PassManager pm(&mutationContext(), PlanModuleOp::getOperationName());
+    pm.addPass(createMutateRecipeConvertPass());
+    pm.addPass(createMutateExecutePlanPass());
+    ASSERT_TRUE(succeeded(pm.run(plan)));
+  }
+  int getLawCount = 0;
+  int applyLawCount = 0;
+  plan->walk([&](GetLawOp op) {
+    ++getLawCount;
+    EXPECT_TRUE(op.getChosen().has_value());
+  });
+  plan->walk([&](ApplyLawOp op) {
+    ++applyLawCount;
+    EXPECT_EQ(op.getOutcome().value_or(""), "hit");
+  });
+  EXPECT_EQ(getLawCount, 1);
+  EXPECT_EQ(applyLawCount, 1);
   EXPECT_TRUE(check.getCommitted());
+}
+
+TEST(PlanExecutionTest, LawPrimitivesRecordChosenLawAndPoolExhaustion) {
+  auto module = parsePlanModule(R"mlir(module {
+  mutate.module rng_seed = 3 max_steps = 4 {
+    %0 = mutate.entry<hash = "5f1c8f4d0e2a"> {
+      builtin.module {
+        func.func @f(%arg0: i32) -> i32 {
+          %0 = arith.subi %arg0, %arg0 : i32
+          return %0 : i32
+        }
+      }
+    } : !mutate.entry
+    mutate.apply_pass "arith-law-walk" %0 : !mutate.entry
+    %1 = mutate.check_mutated %0, %0 : !mutate.result
+  }
+}
+)mlir");
+  ASSERT_TRUE(module);
+  PlanModuleOp plan = findPlan(module.get());
+  ASSERT_TRUE(plan);
+
+  {
+    PassManager convertPM(&mutationContext(), PlanModuleOp::getOperationName());
+    convertPM.addPass(createMutateRecipeConvertPass());
+    ASSERT_TRUE(succeeded(convertPM.run(plan)));
+  }
+
+  PassManager execPM(&mutationContext(), PlanModuleOp::getOperationName());
+  execPM.enableVerifier(true);
+  auto executePass = createMutateExecutePlanPass();
+  Pass *rawExecute = executePass.get();
+  execPM.addPass(std::move(executePass));
+#if LLVM_ENABLE_STATS
+  unsigned attemptsBefore = statValue(*rawExecute, "num-attempts");
+  unsigned hitsBefore = statValue(*rawExecute, "num-hits");
+  unsigned restoresBefore = statValue(*rawExecute, "num-restores");
+#endif
+  ASSERT_TRUE(succeeded(execPM.run(plan)));
+
+  SmallVector<GetLawOp> getLaws;
+  SmallVector<ApplyLawOp> applyLaws;
+  plan->walk([&](GetLawOp op) { getLaws.push_back(op); });
+  plan->walk([&](ApplyLawOp op) { applyLaws.push_back(op); });
+  ASSERT_EQ(getLaws.size(), 4u);
+  ASSERT_EQ(applyLaws.size(), 4u);
+
+  // subi(x, x) deterministically rewrites to constant 0 on step 0; afterwards
+  // no op matches any law, so remaining steps exhaust the pool without spending
+  // attempts.
+  ASSERT_TRUE(getLaws[0].getChosen().has_value());
+  EXPECT_EQ(*getLaws[0].getChosen(), "sub_self");
+  EXPECT_EQ(applyLaws[0].getOutcome().value_or(""), "hit");
+  for (unsigned i = 1; i < 4; ++i) {
+    EXPECT_FALSE(getLaws[i].getChosen().has_value()) << "step " << i;
+    EXPECT_EQ(applyLaws[i].getOutcome().value_or(""), "exhausted")
+        << "step " << i;
+  }
+
+  ModuleOp inner;
+  plan->walk([&](EntryOp entry) {
+    inner = cast<ModuleOp>(entry.getBody().front().front());
+    return WalkResult::interrupt();
+  });
+  ASSERT_TRUE(inner);
+  int subCount = 0;
+  int zeroCount = 0;
+  inner->walk([&](arith::SubIOp) { ++subCount; });
+  inner->walk([&](arith::ConstantOp cst) {
+    if (auto value = dyn_cast<IntegerAttr>(cst.getValue());
+        value && value.getValue().isZero())
+      ++zeroCount;
+  });
+  EXPECT_EQ(subCount, 0);
+  EXPECT_EQ(zeroCount, 1);
+
+  CheckMutatedOp check;
+  plan->walk([&](CheckMutatedOp op) { check = op; });
+  ASSERT_TRUE(check);
+  EXPECT_TRUE(check.getCommitted());
+#if LLVM_ENABLE_STATS
+  EXPECT_EQ(statValue(*rawExecute, "num-attempts") - attemptsBefore, 1u);
+  EXPECT_EQ(statValue(*rawExecute, "num-hits") - hitsBefore, 1u);
+  EXPECT_EQ(statValue(*rawExecute, "num-restores") - restoresBefore, 0u);
+#endif
+}
+
+TEST(PlanExecutionTest, RecipeConvertLeavesRegisteredPassesUnchanged) {
+  auto module = parsePlanModule(R"mlir(module {
+  mutate.module rng_seed = 0 {
+    %0 = mutate.entry<hash = "5f1c8f4d0e2a"> {
+      builtin.module {
+        func.func @f() -> i32 {
+          %c = arith.constant 0 : i32
+          return %c : i32
+        }
+      }
+    } : !mutate.entry
+    mutate.apply_pass "arith-law-walk-convert" %0 options = {"max-steps" = 2 : i64, "rng-seed" = 5 : i64} : !mutate.entry
+    %1 = mutate.check_mutated %0, %0 : !mutate.result
+  }
+}
+)mlir");
+  ASSERT_TRUE(module);
+  PlanModuleOp plan = findPlan(module.get());
+  ASSERT_TRUE(plan);
+  PassManager pm(&mutationContext(), PlanModuleOp::getOperationName());
+  pm.addPass(createMutateRecipeConvertPass());
+  ASSERT_TRUE(succeeded(pm.run(plan)));
+  int applyCount = 0;
+  plan->walk([&](ApplyPassOp op) {
+    ++applyCount;
+    EXPECT_EQ(op.getPassName(), "arith-law-walk-convert");
+  });
+  EXPECT_EQ(applyCount, 1);
+  plan->walk([&](GetLawOp) { FAIL() << "unexpected get_law expansion"; });
 }
 
 TEST(PlanExecutionTest, SameHandleCheckMutatedReportsUnchangedAsNotCommitted) {
