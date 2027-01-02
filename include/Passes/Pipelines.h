@@ -31,13 +31,13 @@ struct MutationPipelineOptions
       *this, "max-steps", llvm::cl::desc("Maximum steps per plan"),
       llvm::cl::init(1)};
   PassOptions::Option<SchedulingStrategy> strategy{
-      *this, "strategy", llvm::cl::desc("Strategy used to schedule plan slots"),
+      *this, "strategy", llvm::cl::desc("Strategy recipe to emit for the plan"),
       llvm::cl::init(SchedulingStrategy::Bitflip),
       llvm::cl::values(clEnumValN(SchedulingStrategy::Bitflip, "bitflip",
-                                  "Schedule bitflip attribute mutations"),
+                                  "Emit the bitflip strategy recipe"),
                        clEnumValN(SchedulingStrategy::ArithLawWalk,
                                   "arith-law-walk",
-                                  "Schedule arith law-walk leaf pass recipe"))};
+                                  "Emit the arith law-walk strategy recipe"))};
 };
 
 /// The full mutation pipeline over builtin.module: builds the plan, runs
