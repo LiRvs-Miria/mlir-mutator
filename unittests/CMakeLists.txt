@@ -3,7 +3,8 @@ add_executable(MutatorTests
                BPFCodecTest.cpp
                BitflipTest.cpp
                MutateDialectTest.cpp
-               MutationRegistryTest.cpp)
+               MutationRegistryTest.cpp
+               PlanExecutionTest.cpp)
 target_link_libraries(MutatorTests PRIVATE
   MutatorCore
   MutatorBPFDialect

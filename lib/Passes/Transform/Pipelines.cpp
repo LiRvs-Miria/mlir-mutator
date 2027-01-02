@@ -14,9 +14,9 @@ using namespace mlir::mutator;
 
 namespace mlir::mutator {
 
-void buildTransformPipeline(OpPassManager &pm) {
-  // Scheduling: fill the plan slot (hardcoded bitflip choice).
-  pm.addPass(createMutateImplementPass());
+void buildTransformPipeline(OpPassManager &pm,
+                            const MutateImplementPassOptions &options) {
+  pm.addPass(createMutateImplementPass(options));
 }
 
 } // namespace mlir::mutator

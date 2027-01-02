@@ -62,10 +62,11 @@ def Mutate_OpListType : Mutate_Type<"OpList", "op_list"> {
 def Mutate_ResultType : Mutate_Type<"Result", "result"> {
   let summary = "the outcome of one mutation plan";
   let description = [{
-    Carries the mutated module content, or is empty when the plan
-    commits nothing (predicate failure, hash equality). It lowers to
-    the `LLVMFuzzerCustomMutator` `out` buffer: the hook rejects an
-    empty result without writing. The type carries no payload.
+    The outcome of `mutate.check_mutated`: non-empty when its `committed`
+    attribute is true (carrying the mutated module content), empty
+    otherwise. Lowered to the `LLVMFuzzerCustomMutator` output buffer,
+    where an empty result is rejected without writing. The type carries
+    no payload.
   }];
   let assemblyFormat = "";
 }

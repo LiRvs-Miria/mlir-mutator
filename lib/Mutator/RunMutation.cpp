@@ -8,6 +8,7 @@
 
 #include "Mutator/RunMutation.h"
 #include "Mutator/MutationRegistry.h"
+#include "Passes/Passes.h"
 
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OwningOpRef.h"
@@ -23,6 +24,17 @@ using namespace mlir;
 namespace mlir::mutator {
 
 namespace {
+
+std::string printWithoutTrailingNewline(Operation *op) {
+  std::string out;
+  llvm::raw_string_ostream os(out);
+  op->print(os);
+  // Top-level printing appends a newline; keep runMutation's no-newline
+  // return contract so CLI and custom-mutator outputs stay byte-identical.
+  if (!out.empty() && out.back() == '\n')
+    out.pop_back();
+  return out;
+}
 
 class MutationStatsInstrumentation : public mlir::PassInstrumentation {
 public:
@@ -43,7 +55,10 @@ createMutationStatsInstrumentation() {
 
 llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
                                          const MutationPipelineOptions &options,
-                                         BuildPipelineFn buildPipeline) {
+                                         BuildPipelineFn buildPipeline,
+                                         bool *changed) {
+  registerMutatorPasses();
+
   MLIRContext &context = mutationContext();
 
   // Gate parsing on verification so in-tree and hook paths agree: every root
@@ -53,6 +68,7 @@ llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
   if (!root)
     return mlir::failure();
 
+  auto before = printWithoutTrailingNewline(root->getOperation());
   PassManager pm(&context, root->getOperation()->getName().getStringRef());
   pm.enableVerifier(true);
   pm.addInstrumentation(createMutationStatsInstrumentation());
@@ -62,13 +78,9 @@ llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
   if (failed(mlir::verify(root->getOperation())))
     return mlir::failure();
 
-  std::string out;
-  llvm::raw_string_ostream os(out);
-  root->getOperation()->print(os);
-  // Top-level printing appends a newline; keep runMutation's no-newline
-  // return contract so CLI and custom-mutator outputs stay byte-identical.
-  if (!out.empty() && out.back() == '\n')
-    out.pop_back();
+  auto out = printWithoutTrailingNewline(root->getOperation());
+  if (changed)
+    *changed = (out != before);
   return out;
 }
 

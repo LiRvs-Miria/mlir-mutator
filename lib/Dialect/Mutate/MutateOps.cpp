@@ -95,4 +95,17 @@ void CheckMutatedOp::getEffects(
   modifiesHandleBindings(effects);
 }
 
+::mlir::LogicalResult ApplyPassOp::verify() {
+  if (getPassName().empty())
+    return emitOpError("pass_name must not be empty");
+  return ::mlir::success();
+}
+
+void ApplyPassOp::getEffects(
+    SmallVectorImpl<MemoryEffects::EffectInstance> &effects) {
+  onlyReadsHandles(getOperation()->getOpOperands(), effects);
+  modifiesPayload(effects);
+  modifiesHandleBindings(effects);
+}
+
 } // namespace mlir::mutator

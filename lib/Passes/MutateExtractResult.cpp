@@ -13,6 +13,7 @@
 #include "mlir/IR/BuiltinOps.h"
 
 #include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/ADT/SmallVector.h"
 
 using namespace mlir;
@@ -22,6 +23,25 @@ namespace mlir::mutator {
 
 #define GEN_PASS_DEF_MUTATEEXTRACTRESULTPASS
 #include "Passes/Passes.h.inc"
+
+namespace {
+
+EntryOp resolveEntryHandle(Value value) {
+  SmallPtrSet<Value, 8> seen;
+  while (value && seen.insert(value).second) {
+    Operation *def = value.getDefiningOp();
+    if (auto entry = dyn_cast_or_null<EntryOp>(def))
+      return entry;
+    if (auto rewrite = dyn_cast_or_null<RewriteOp>(def)) {
+      value = rewrite.getEntry();
+      continue;
+    }
+    return EntryOp();
+  }
+  return EntryOp();
+}
+
+} // namespace
 
 struct MutateExtractResultPass
     : impl::MutateExtractResultPassBase<MutateExtractResultPass> {
@@ -42,12 +62,28 @@ struct MutateExtractResultPass
     }
     PlanModuleOp plan = plans.front();
 
-    EntryOp entry;
+    CheckMutatedOp check;
+    EntryOp fallbackEntry;
     for (Operation &op : plan.getBody().front()) {
-      if (auto candidate = dyn_cast<EntryOp>(op)) {
-        entry = candidate;
-        break;
+      if (!check)
+        check = dyn_cast<CheckMutatedOp>(op);
+      if (!fallbackEntry)
+        fallbackEntry = dyn_cast<EntryOp>(op);
+    }
+
+    EntryOp entry;
+    if (check) {
+      Value sourceEntry =
+          check.getCommitted() ? check.getMutated() : check.getOriginal();
+      entry = resolveEntryHandle(sourceEntry);
+      if (!entry) {
+        outer.emitError(
+            "mutate.check_mutated entry operand does not resolve to a "
+            "mutate.entry");
+        return signalPassFailure();
       }
+    } else {
+      entry = fallbackEntry;
     }
     if (!entry || entry.getBody().empty() ||
         !llvm::hasSingleElement(entry.getBody().front()) ||

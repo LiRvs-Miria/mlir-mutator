@@ -39,16 +39,19 @@ using BuildPipelineFn = llvm::function_ref<
 
 llvm::FailureOr<std::string> runMutation(
     llvm::StringRef input, const MutationPipelineOptions &options,
-    BuildPipelineFn buildPipeline);
+    BuildPipelineFn buildPipeline, bool *changed = nullptr);
 
 } // namespace mlir::mutator
 ```
 
 `MutationPipelineOptions` (`include/Passes/Pipelines.h`) derives from
 `PassPipelineOptions<MutationPipelineOptions>` and holds `rngSeed`
-(option `rng-seed`, default 0) and `maxSteps` (option `max-steps`,
-default 1). `buildMutationPipeline(pm, options)` is both callable in
-C++ and registered as pass pipeline `mutate-module` (with `mutate-plan`
+(option `rng-seed`, default 0), `maxSteps` (option `max-steps`,
+default 1), and `strategy` (option `strategy`, enum `SchedulingStrategy`:
+`bitflip` default or `arith-law-walk`, selecting the `mutate-implement`
+scheduling strategy; unknown names are rejected when parsing options).
+`buildMutationPipeline(pm, options)` is both callable in C++ and
+registered as pass pipeline `mutate-module` (with `mutate-plan`
 for running the plan stages on an existing `mutate.module`).
 
 `runMutation` contract:
@@ -63,6 +66,11 @@ for running the plan stages on an existing `mutate.module`).
    `mutate-build-plan`, the first pass of `buildMutationPipeline`.
 3. Run `mlir::verify` on the result and print it without a trailing
    newline. Return `failure()` on parse, pass, or verification failure.
+   `runMutation` calls `registerMutatorPasses()` before `buildPipeline`
+   and pass execution, and when `changed` is non-null sets `*changed` to
+   whether the printed module text differs from the parsed input's
+   printed module text (so trailing newlines or whitespace in `input`
+   alone do not count as a mutation).
 
 Ownership follows `include/Mutator/MutationRegistry.h`:
 `mutationContext()` returns one process-wide `MLIRContext` (never
@@ -80,14 +88,16 @@ hook) directly.
 | Front end | Where | What it links and runs today |
 |---|---|---|
 | `mutator-mlir-opt` | `tools/mutator-mlir-opt/mutator-mlir-opt.cpp` | Built on `mlir::MlirOptMain` (`registerCLIOptions` / `parseCLIOptions`). Registers upstream + mutator passes/pipelines and all dialects (`registerAllDialects`, `MutateDialect`, `StrategyDialect`). With no pass flags or `--pass-pipeline`, runs `buildMutationPipeline` with `--mutation-rng-seed` and `--mutation-max-steps`. Also supports `--print-mutation-registry` and `--mutator-stats`. |
-| `LLVMFuzzerCustomMutator` | `lib/Target/MLIR/libFuzzerCustomMutator.cpp` | libFuzzer custom-mutator C entry point. Calls `runMutation` with `buildMutationPipeline` and `options.rngSeed = mutationRngSeed` (`maxSteps` default 1). Uses a local `ScopedDiagnosticHandler` to silence diagnostics of rejected corpus inputs, skips empty and bytecode (`ML\xefR`) inputs, and returns 0 (or leaves the buffer unchanged when the result exceeds `MaxSize`) on failure. Optional `--mutator-stats` prints stats at process exit. |
+| `LLVMFuzzerCustomMutator` | `lib/Target/MLIR/libFuzzerCustomMutator.cpp` | libFuzzer custom-mutator C entry point. Calls `runMutation` with `buildMutationPipeline`, `options.rngSeed = mutationRngSeed` (`maxSteps` default 1, `strategy` default `bitflip`), and `&changed`. Uses a local `ScopedDiagnosticHandler` to silence diagnostics of rejected corpus inputs, skips empty and bytecode (`ML\xefR`) inputs, and returns 0 without writing on failure or when `changed` is false (canonical module text unchanged, so inputs with a trailing newline are also rejected; leaves the buffer unchanged and returns `Size` when the result exceeds `MaxSize`). Optional `--mutator-stats` prints stats at process exit. |
 | `mutator-mlir-fuzzer` | `tools/mutator-mlir-fuzzer/mutator-mlir-fuzzer.cpp` | Standalone harness driving `LLVMFuzzerCustomMutator` over corpus files (`llvm::runFuzzerOnInputs`), with `--mutation-rng-seed` and `--mutation-max-size`. |
 | `mutator-ebpf-opt` | `tools/mutator-ebpf-opt/mutator-ebpf-opt.cpp` | Thin `MlirOptMain` binary linking `MutatorBPFDialect` only and registering `BPFDialect`. Parses/prints `bpf` textual IR and runs user-requested MLIR passes. Does **not** link the mutator passes yet and has no `--lift`/`--emit`/`--mutate` flags. |
 
-`mutator-mlir-opt` output and the raw `LLVMFuzzerCustomMutator` buffer
-carry the same module text for the same seed; they differ only in
-trailing newline convention (`MlirOptMain` ends output with
-`mlir-opt`'s standard trailing newline, `runMutation` strips its own).
+When the hook produces a mutation, `mutator-mlir-opt` output and the
+raw `LLVMFuzzerCustomMutator` buffer carry the same module text for the
+same seed; they differ only in trailing newline convention
+(`MlirOptMain` ends output with `mlir-opt`'s standard trailing newline,
+`runMutation` strips its own). When the payload is unchanged, the hook
+returns 0 instead.
 
 ## 4. Decisions
 
@@ -95,7 +105,7 @@ trailing newline convention (`MlirOptMain` ends output with
 |---|---|---|
 | Target boundary | target pipeline + dialects + CLI; `runMutation` stays target-agnostic | language specifics live in passes and dialects |
 | Library entry | non-template `runMutation(input, options, buildPipeline)` on `builtin.module` | MLIR and libFuzzer share one tested entry; no template instantiation per root op |
-| Plan options | `MutationPipelineOptions` (`rng-seed`, `max-steps`), also a `PassPipelineOptions` struct | one struct works for both C++ builders and `mutate-module{...}` pipeline syntax |
+| Plan options | `MutationPipelineOptions` (`rng-seed`, `max-steps`, `strategy`), also a `PassPipelineOptions` struct | one struct works for both C++ builders and `mutate-module{...}` pipeline syntax |
 | Fuzz-input encoding for MLIR | MLIR text in, MLIR text out | one CLI/stdin flow and readable seeds; bytecode inputs skipped by the hook until supported |
 | Strategy binding | per-target pipeline builder; `buildMutationPipeline` for MLIR | strategies plug in as passes; a target lists the stages it enables |
 | Legality | target-relative structural validity (parse verifier, per-pass verifier, final `mlir::verify`) | for `ebpf` the kernel verifier remains the external oracle (`../concepts.md`), not a legality gate |
@@ -180,8 +190,9 @@ What follows for the `ebpf` target:
 - `mutator-mlir-opt --print-mutation-registry` lists sorted
   non-terminator `ZeroRegions` op names.
 - For the same `--mutation-rng-seed` and input, `mutator-mlir-fuzzer`
-  output matches `mutator-mlir-opt` modulo trailing blank lines
-  (`test/Mutator/fuzzer-harness.mlir`).
+  output matches `mutator-mlir-opt` modulo trailing blank lines when a
+  mutation is produced, and yields no mutation when the output is
+  unchanged (`test/Mutator/fuzzer-harness.mlir`).
 - Malformed corpus inputs to `LLVMFuzzerCustomMutator` produce no
   diagnostics on stderr from the hook itself and yield no mutated
   buffer (`test/Mutator/fuzzer-harness*.mlir`).

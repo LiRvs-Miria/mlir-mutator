@@ -9,10 +9,16 @@
 #ifndef MUTATOR_MUTATE_PASSES_H
 #define MUTATOR_MUTATE_PASSES_H
 
+#include "Dialect/Mutate/MutateOps.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
 
 namespace mlir::mutator {
+
+enum class SchedulingStrategy {
+  Bitflip,
+  ArithLawWalk,
+};
 
 #define GEN_PASS_DECL_MUTATEIMPLEMENTPASS
 #define GEN_PASS_DECL_STRATEGYBITFLIPCONVERTPASS

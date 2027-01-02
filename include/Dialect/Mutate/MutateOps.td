@@ -60,9 +60,9 @@ def Mutate_EntryOp : Mutate_Op<"entry", [NoTerminator,
 
     Ledger semantics: the op records that this input exists as an
     entry; it does not perform any work. The `hash` attribute is the
-    content identity of the entry: the hex-encoded SHA-1 digest of the
-    input bytes. It is stable across LLVM versions and is the intended
-    deduplication key for corpus and campaign ledgers.
+    entry's content identity: the hex-encoded SHA-1 digest of the inner
+    `builtin.module` text. It is stable across LLVM versions and is the
+    intended deduplication key for corpus and campaign ledgers.
   }];
 
   let arguments = (ins StrAttr:$hash);
@@ -79,12 +79,10 @@ def Mutate_ScheduleOp : Mutate_Op<"schedule",
   let summary = "generic strategy scheduling slot of the plan chain";
   let description = [{
     Marks where the target operation gets handed to a strategy. The
-    scheduling pass (`mutate-implement`) rewrites this op into a concrete
-    action op from the strategy dialect (currently hardcoded to
-    `strategy.bitflip`); the conversion pass rewrites the action into its
-    primitive operations and the lowering pass executes them.
-    Feedback-driven scheduling later makes that choice ahead of the
-    scheduling pass.
+    scheduling pass (`mutate-implement`) fills the slot according to its
+    `strategy` option: `strategy.bitflip` (the default), lowered to
+    attribute primitives, or a leaf pass recipe for non-bitflip
+    strategies. The lowering pass executes the resulting schedule.
   }];
 
   let arguments = (ins Mutate_OpType:$op);
@@ -124,14 +122,17 @@ def Mutate_MaxStepsOp : Mutate_Op<"max_steps", [Pure]> {
 
 def Mutate_ForEachOp : Mutate_Op<"for_each", [NoTerminator,
                                               DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
-  let summary = "execute the body over the first bound candidates";
+  let summary = "execute the body over up to bound live candidates";
   let description = [{
-    Binds the block argument to each of the first `bound` candidates of
-    the shuffled list (uniform sampling without replacement) and executes
-    the body region per target. The body is a per-target plan fragment:
-    its scheduled actions are rewritten into primitives by the conversion
-    pass and executed by the lowering pass against the bound target. The
-    result is the executed target list, feeding `mutate.rewrite`.
+    Walks the candidate list in order, skipping candidates that are no
+    longer live without spending budget, and binds the block argument to
+    up to `bound` live candidates (one unit of budget per bound candidate).
+    The body is a per-target plan fragment: its scheduled actions are
+    rewritten into primitives by the conversion pass and executed by the
+    lowering pass against the bound target. An edit reverted in the body
+    stops the remaining body operations for that candidate without
+    refunding budget. The result is the list of bound candidates in visit
+    order, feeding `mutate.rewrite`.
   }];
 
   let arguments = (ins Mutate_OpListType:$list, I64:$bound);
@@ -146,10 +147,9 @@ def Mutate_RewriteOp : Mutate_Op<"rewrite",
                                  [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "write the mutated operations back into their entry";
   let description = [{
-    Realizes the mutated operations on the entry's working module and
-    produces the resulting entry handle. The executing pass applies the
-    edits in place on the working copy; the resulting entry's content
-    digest reflects the updated body.
+    Produces the entry handle for the mutated state of `entry`. The
+    actions over `ops` edit the entry's working module in place, and
+    the resulting entry's content digest reflects the updated module.
   }];
 
   let arguments = (ins Mutate_OpListType:$ops, Mutate_EntryType:$entry);
@@ -162,17 +162,38 @@ def Mutate_CheckMutatedOp : Mutate_Op<"check_mutated",
                                       [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "compare the rewritten entry against the original";
   let description = [{
-    Compares the content digests of the rewritten entry and the
-    original entry. A digest mismatch means the plan committed a
-    mutation and the result carries the mutated module content; equal
-    digests, or a failed execution predicate, yield an empty result
-    that the custom-mutator hook rejects without writing.
+    Compares the content digests of the `mutated` and `original` entry
+    handles and sets `committed` to true when they differ (the result
+    carries the mutated entry's module content) and to false when they
+    match (an empty result). An empty result commits nothing and is
+    rejected without writing by the custom-mutator hook.
   }];
 
-  let arguments = (ins Mutate_EntryType:$mutated, Mutate_EntryType:$original);
+  let arguments = (ins Mutate_EntryType:$mutated, Mutate_EntryType:$original,
+                       DefaultValuedAttr<BoolAttr, "false">:$committed);
   let results = (outs Mutate_ResultType:$result);
 
-  let assemblyFormat = "$mutated `,` $original attr-dict `:` type($result)";
+  let assemblyFormat =
+      "$mutated `,` $original (`committed` `=` $committed^)? attr-dict `:` type($result)";
+}
+
+def Mutate_ApplyPassOp : Mutate_Op<"apply_pass",
+                                  [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
+  let summary = "apply a registered pass or pipeline to a payload target";
+  let description = [{
+    Runs the registered pass or pipeline named by `pass_name` with
+    `options` on the payload operation referenced by `target`. The
+    target must be inside an entry's payload module (or be that module
+    itself) and isolated from above; schedule operations are not valid
+    targets. The payload is modified in place.
+  }];
+
+  let arguments = (ins AnyTypeOf<[Mutate_EntryType, Mutate_OpType]>:$target,
+                       StrAttr:$pass_name,
+                       DefaultValuedAttr<DictionaryAttr, "{}">:$options);
+  let assemblyFormat =
+      "$pass_name $target (`options` `=` $options^)? attr-dict `:` type($target)";
+  let hasVerifier = 1;
 }
 
 #endif // MUTATE_OPS

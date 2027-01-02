@@ -19,6 +19,8 @@ namespace mlir::mutator {
 
 void buildMutationPipeline(OpPassManager &pm,
                            const MutationPipelineOptions &options) {
+  registerMutatorPasses();
+
   MutateBuildPlanPassOptions buildOptions;
   buildOptions.rngSeed = options.rngSeed;
   buildOptions.maxSteps = options.maxSteps;
@@ -26,7 +28,9 @@ void buildMutationPipeline(OpPassManager &pm,
 
   // Share one nested manager so all plan stages run before extraction.
   OpPassManager &planPM = pm.nest<PlanModuleOp>();
-  buildTransformPipeline(planPM);
+  MutateImplementPassOptions implementOptions;
+  implementOptions.strategy = options.strategy.getValue();
+  buildTransformPipeline(planPM, implementOptions);
   buildConversionPipeline(planPM);
   buildLoweringPipeline(planPM);
 

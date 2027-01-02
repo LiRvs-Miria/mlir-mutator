@@ -32,11 +32,14 @@ using BuildPipelineFn = llvm::function_ref<void(
 
 /// Parses `input` as `builtin.module` with verification, runs `buildPipeline`
 /// with the pass verifier enabled, verifies the result, and returns the
-/// printed module without a trailing newline. Serialized access only; see
-/// the ownership contract in Mutator/MutationRegistry.h.
+/// printed module without a trailing newline. If `changed` is non-null, sets
+/// it to whether the result differs from `input` after canonical printing
+/// (ignoring formatting and trailing newlines). Serialized access only; see
+/// Mutator/MutationRegistry.h.
 llvm::FailureOr<std::string> runMutation(llvm::StringRef input,
                                          const MutationPipelineOptions &options,
-                                         BuildPipelineFn buildPipeline);
+                                         BuildPipelineFn buildPipeline,
+                                         bool *changed = nullptr);
 
 } // namespace mlir::mutator
 

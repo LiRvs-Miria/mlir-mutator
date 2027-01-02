@@ -156,7 +156,7 @@ driver. Per step:
 | Pass implementation | `lib/Passes/Conversion/ArithLawWalkConvert.cpp` (`LawPattern` / `LawPatternFor` subclasses and `ArithLawWalkConvertPass`) |
 | Registration | generated `registerMutatorPasses()` (`namespace mlir::mutator`), called from `tools/mutator-mlir-opt/mutator-mlir-opt.cpp` |
 | CLI invocation | `mutator-mlir-opt --pass-pipeline 'builtin.module(arith-law-walk-convert{rng-seed=...,max-steps=...})' %s` via `MlirOptMain` |
-| Pipeline / plan binding | not in default `buildMutationPipeline` (`mutate-module`) today; not wired to `mutate.schedule` slots (`mutate-implement` currently schedules `strategy.bitflip` only) |
+| Pipeline / plan binding | opt-in via `mutate-implement{strategy=arith-law-walk}` or `mutate-module{strategy=arith-law-walk ...}`; not in the default `mutate-module` (`strategy=bitflip`) and not lowered per `mutate.schedule` slot — `mutate-implement` erases `mutate.schedule` slots and inserts one plan-level `mutate.apply_pass` for `arith-law-walk-convert` before `mutate.rewrite` |
 | gtest | `unittests/ArithLawWalkTest.cpp` (part of `MutatorTests`) |
 | lit fixtures | `test/Mutator/arith-law-*.mlir` (planned, see §7) |
 
@@ -169,11 +169,14 @@ driver. Per step:
 - No cross-language trace equality with the prototype (different PRNG,
   different candidate order). What must agree is the mutation
   contract; the offline evaluator spot-check is the reconciliation.
-- No `mutate` plan-schedule integration yet (no `PlanModuleOp` slot
-  scheduling and no `LLVMFuzzerCustomMutator` default-path inclusion),
-  and no population dialect integration. The default `mutate-module`
-  pipeline and the libFuzzer hook are unchanged; this pass runs
-  explicitly via `--pass-pipeline` or pass registry lookup.
+- No `mutate.schedule` per-slot lowering and no `LLVMFuzzerCustomMutator`
+  default-path inclusion, and no population dialect integration. Plan
+  integration is opt-in only (`strategy` is an enum option taking
+  `arith-law-walk` or `bitflip`; `arith-law-walk` emits one plan-level
+  `mutate.apply_pass` targeting the entry module, not a `for_each` body
+  recipe). The default `mutate-module` pipeline (`strategy=bitflip`)
+  and the libFuzzer hook keep bitflip scheduling; otherwise
+  this pass runs explicitly via `--pass-pipeline` or pass registry lookup.
 - No `nsw`/`nuw` ops (skipped, §4); no vector forms; no other
   dialects.
 

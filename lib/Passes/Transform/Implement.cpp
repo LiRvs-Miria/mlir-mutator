@@ -29,6 +29,10 @@ struct MutateImplementPass
 
   void runOnOperation() override {
     PlanModuleOp plan = getOperation();
+    if (strategy.getValue() == SchedulingStrategy::ArithLawWalk) {
+      scheduleArithLawWalk(plan);
+      return;
+    }
 
     // Collect before rewriting: erasing during a walk invalidates the
     // iteration.
@@ -43,6 +47,41 @@ struct MutateImplementPass
       slot.getResult().replaceAllUsesWith(action.getResult());
       slot->erase();
     }
+  }
+
+private:
+  void scheduleArithLawWalk(PlanModuleOp plan) {
+    EntryOp entry;
+    Operation *rewrite = nullptr;
+    SmallVector<ScheduleOp> slots;
+    for (Operation &op : plan.getBody().front()) {
+      if (auto candidate = dyn_cast<EntryOp>(op))
+        entry = candidate;
+      if (auto candidate = dyn_cast<RewriteOp>(op))
+        rewrite = candidate.getOperation();
+    }
+    plan.getBody().front().walk(
+        [&](ScheduleOp slot) { slots.push_back(slot); });
+    if (!entry) {
+      plan.emitOpError("arith-law-walk strategy requires a mutate.entry");
+      return signalPassFailure();
+    }
+
+    for (ScheduleOp slot : slots)
+      slot->erase();
+
+    OpBuilder builder = rewrite
+                            ? OpBuilder(rewrite)
+                            : OpBuilder::atBlockEnd(&plan.getBody().front());
+    SmallVector<NamedAttribute> optionAttrs = {
+        NamedAttribute(builder.getStringAttr("max-steps"),
+                       builder.getI64IntegerAttr(plan.getMaxSteps())),
+        NamedAttribute(builder.getStringAttr("rng-seed"),
+                       builder.getI64IntegerAttr(plan.getRngSeed())),
+    };
+    ApplyPassOp::create(builder, plan.getLoc(), entry.getResult(),
+                        builder.getStringAttr("arith-law-walk-convert"),
+                        DictionaryAttr::get(plan.getContext(), optionAttrs));
   }
 };
 

@@ -63,13 +63,16 @@ LLVMFuzzerCustomMutator(std::uint8_t *Data, std::size_t Size,
   mlir::ScopedDiagnosticHandler silence(
       &mutator::mutationContext(),
       [](mlir::Diagnostic &) { return mlir::success(); });
-  auto out =
-      mutator::runMutation(str, options,
-                           [](mlir::PassManager &pm,
-                              const mutator::MutationPipelineOptions &options) {
-                             mutator::buildMutationPipeline(pm, options);
-                           });
-  if (failed(out))
+  bool changed = false;
+  auto out = mutator::runMutation(
+      str, options,
+      [](mlir::PassManager &pm,
+         const mutator::MutationPipelineOptions &options) {
+        mutator::buildMutationPipeline(pm, options);
+      },
+      &changed);
+  // Unchanged payload is an empty mutation result: reject without writing.
+  if (failed(out) || !changed)
     return 0;
   if (MaxSize < out->size())
     return Size;

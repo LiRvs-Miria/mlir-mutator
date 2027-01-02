@@ -48,6 +48,22 @@ Every mutation strategy in this repo is held to three properties:
   `Pass::runPipeline`. Library callers run pipelines via
   `runMutation` (`include/Mutator/RunMutation.h`); libFuzzer embeds
   `LLVMFuzzerCustomMutator` (`lib/Target/MLIR/`).
+- **Plan execution** — `mutate-execute-plan` interprets `mutate.module`
+  bookkeeping and leaf actions (`strategy.get_attribute`,
+  `strategy.change_attribute`, `mutate.apply_pass`) in one per-plan state
+  with a single plan RNG. `mutate.for_each` spends one budget unit per
+  visited live candidate (skipping dead candidates without spending
+  budget; `BreakIteration` stops the current candidate's body early).
+  `mutate.rewrite` records the updated working-module digest and
+  `mutate.check_mutated` sets its `committed` flag on a digest mismatch
+  (`false` is an empty result); `mutate-extract-result` then extracts the
+  `check_mutated` `mutated` entry module when `committed` and its
+  `original` entry module otherwise (its first entry when no
+  `check_mutated` is present). Unlowered `mutate`/`strategy` plan ops fail
+  execution. `mutate.apply_pass` schedules its registered pass/pipeline
+  via `Pass::runPipeline` and restores the entry snapshot on failure;
+  pass registration happens at tool/pipeline initialization, never
+  inside plan handlers.
 - **Candidate pool** — the set of edits a strategy could apply to the
   current module at one point, each identified by a site (where) and
   an edit (what). Collected per run from the input module; pool order
@@ -73,8 +89,11 @@ Every mutation strategy in this repo is held to three properties:
 - **Seeded RNG** — `std::mt19937` seeded from the run's seed
   (`MutationPipelineOptions::rngSeed` / CLI `--mutation-rng-seed` and
   plan `rng_seed` for `mutate.module`, or a standalone strategy pass's
-  `rng-seed` option). All stochastic choices of one run draw from this
-  single generator, which is what makes the trace reproducible.
+  `rng-seed` option). Schedule-level stochastic choices draw from this
+  single plan generator, which is what makes the trace reproducible.
+  Stochastic leaf passes invoked via `mutate.apply_pass` seed their own
+  generator from their pass options (`options` in `apply_pass`), not
+  from the plan's generator instance.
 
 ## Law-walk vocabulary
 

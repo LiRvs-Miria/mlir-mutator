@@ -44,6 +44,15 @@ struct InvalidCase {
 };
 
 const InvalidCase invalidCases[] = {
+    {"apply-pass-empty-name",
+     R"mlir(mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  mutate.apply_pass "" %0 options = {} : !mutate.entry
+}
+)mlir",
+     "pass_name must not be empty"},
     {"missing-rng-seed",
      R"mlir(mutate.module {
 }
@@ -280,4 +289,49 @@ TEST(MutateDialectTest, InvalidPlanDiagnostics) {
         << "diagnostics:\n"
         << diagnostics;
   }
+}
+
+TEST(MutateDialectTest, ApplyPassRoundTrip) {
+  const char *ir = R"mlir(mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  mutate.apply_pass "arith-law-walk-convert" %0 options = {"max-steps" = 3 : i64, "rng-seed" = 7 : i64} : !mutate.entry
+}
+)mlir";
+  auto op = parseSourceString<Operation *>(ir, parseConfig());
+  ASSERT_TRUE(op);
+  std::string printed = printOp(op.get());
+  EXPECT_NE(printed.find("mutate.apply_pass \"arith-law-walk-convert\""),
+            std::string::npos)
+      << printed;
+  EXPECT_NE(printed.find(
+                "options = {\"max-steps\" = 3 : i64, \"rng-seed\" = 7 : i64}"),
+            std::string::npos)
+      << printed;
+  EXPECT_NE(printed.find(": !mutate.entry"), std::string::npos) << printed;
+  auto reparsed = parseSourceString<Operation *>(printed, parseConfig());
+  ASSERT_TRUE(reparsed);
+  EXPECT_EQ(printOp(reparsed.get()), printed);
+
+  const char *defaultIr = R"mlir(mutate.module rng_seed = 0 {
+  %0 = mutate.entry <hash = "5f1c8f4d0e2a"> {
+    builtin.module {}
+  } : !mutate.entry
+  mutate.apply_pass "canonicalize" %0 : !mutate.entry
+}
+)mlir";
+  auto defaultOp = parseSourceString<Operation *>(defaultIr, parseConfig());
+  ASSERT_TRUE(defaultOp);
+  std::string defaultPrinted = printOp(defaultOp.get());
+  EXPECT_EQ(defaultPrinted.find("options ="), std::string::npos)
+      << defaultPrinted;
+  auto defaultReparsed =
+      parseSourceString<Operation *>(defaultPrinted, parseConfig());
+  ASSERT_TRUE(defaultReparsed);
+  Operation *defaultRoot = defaultReparsed.get();
+  ApplyPassOp defaultApply = nullptr;
+  defaultRoot->walk([&](ApplyPassOp apply) { defaultApply = apply; });
+  ASSERT_TRUE(defaultApply);
+  EXPECT_TRUE(defaultApply.getOptions().empty());
 }

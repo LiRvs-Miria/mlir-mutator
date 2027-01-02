@@ -15,15 +15,29 @@ def MutateImplementPass
     : Pass<"mutate-implement", "::mlir::mutator::PlanModuleOp"> {
   let summary = "Schedule the plan slot";
   let description = [{
-    Scheduling pass over the plan: rewrites the generic `mutate.schedule`
-    slots into the scheduled strategy action (currently hardcoded to
-    `strategy.bitflip`, an action op without a body region). The conversion
-    pass (`strategy-bitflip-convert`) rewrites the action into its
-    primitive attribute operations, which the lowering pass
-    (`mutate-execute-plan`) executes; the plan bookkeeping ops
-    (`randomize`/`max_steps`/`for_each`/`rewrite`/`check_mutated`) are
-    resolved by the executing passes.
+    Scheduling pass over the plan, selected by `strategy`:
+    - `bitflip` (default): rewrites each `mutate.schedule` slot into a
+      `strategy.bitflip` action, which `strategy-bitflip-convert` then
+      lowers into primitive attribute operations.
+    - `arith-law-walk`: removes `mutate.schedule` slots and inserts one
+      `mutate.apply_pass` leaf recipe for `arith-law-walk-convert` over
+      the entry payload module before `mutate.rewrite`, using the plan's
+      `max_steps` and `rng_seed`.
+    The lowering pass (`mutate-execute-plan`) interprets the resulting
+    plan.
   }];
+  let options = [
+    Option<"strategy", "strategy", "::mlir::mutator::SchedulingStrategy",
+           /*default*/ "::mlir::mutator::SchedulingStrategy::Bitflip",
+           "Strategy used to fill schedule slots",
+           [{::llvm::cl::values(
+             clEnumValN(::mlir::mutator::SchedulingStrategy::Bitflip, "bitflip",
+                        "Schedule bitflip attribute mutations"),
+             clEnumValN(::mlir::mutator::SchedulingStrategy::ArithLawWalk,
+                        "arith-law-walk",
+                        "Schedule arith law-walk leaf pass recipe")
+           )}]>,
+  ];
   let dependentDialects = ["mutator::MutateDialect", "mutator::StrategyDialect"];
 }
 
@@ -42,14 +56,18 @@ def StrategyBitflipConvertPass
 
 def MutateExecutePlanPass
     : Pass<"mutate-execute-plan", "::mlir::mutator::PlanModuleOp"> {
-  let summary = "Execute the plan's scheduled attribute primitives";
+  let summary = "Execute a mutation plan's schedule and leaf actions";
   let description = [{
     Interprets the plan bookkeeping (`entry`, `randomize` with candidate
-    admission and seeded shuffle, `max_steps`, `for_each` capped by the
-    plan's step budget) and directly executes `strategy.get_attribute`
-    (seeded draw of a value attribute) and `strategy.change_attribute`
-    (one-bit flip, invariant re-check, restore on failure) against the
-    bound target operations.
+    admission and seeded shuffle, `max_steps`, `for_each` over live
+    candidates within the step budget, `rewrite` digest update, and
+    `check_mutated` digest comparison recorded in `committed`) and executes
+    leaf actions: `strategy.get_attribute`/`strategy.change_attribute`
+    primitives (counted in this pass's statistics) and `mutate.apply_pass`
+    recipes (nested pipelines on payload targets, reported by the leaf
+    passes and restored from an entry snapshot on failure). Fails on
+    unlowered `mutate` or `strategy` plan operations (run scheduling and
+    conversion passes first).
   }];
   let statistics =
       [Statistic<"numAttempts", "num-attempts", "Number of mutation attempts">,
@@ -110,10 +128,13 @@ def MutateExtractResultPass
     : Pass<"mutate-extract-result", "::mlir::ModuleOp"> {
   let summary = "Replace the plan wrapper with the entry module body";
   let description = [{
-    Moves the operations of the `builtin.module` in the plan's `mutate.entry`
-    back into the enclosing module body and erases the `mutate.module`.
+    Moves the operations of an entry's `builtin.module` back into the
+    enclosing module body and erases the `mutate.module`. The entry is
+    selected by the plan's `mutate.check_mutated`: its `mutated` operand
+    when `committed` is true, its `original` operand otherwise. Without
+    `mutate.check_mutated`, uses the plan's first `mutate.entry`.
     Fails if the module body does not hold exactly one `mutate.module` or the
-    entry does not hold one `builtin.module`.
+    selected entry does not hold one `builtin.module`.
   }];
   let dependentDialects = ["mutator::MutateDialect"];
 }
