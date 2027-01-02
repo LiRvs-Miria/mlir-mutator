@@ -142,13 +142,17 @@ Library, in the dialect library:
 - `liftObject(const object::ObjectFile &, SectionRef)` reads program
   sections out of an ELF object via `llvm::object`.
 
-No standalone conversion tool is designed at this layer beyond the
-target front end `mutator-ebpf-opt` (`../driver/targets.md`): `--lift` and
-`--emit` expose the codec for corpus import and debugging; `--mutate`
-(default) runs lift → mutate → emit in one bytes-to-bytes pass. The
-boundary ops are the interface and a front end calls the entry
-functions to build them. The campaign side takes the executable image
-from a `bpf.emit` op's attribute.
+The boundary ops are the interface: a front end calls the codec entry
+functions to build `bpf.lift` and `bpf.emit`, and the campaign side
+takes the executable image from a `bpf.emit` op's `image` attribute.
+Today `mutator-ebpf-opt` (`../driver/targets.md`) is an `MlirOptMain`
+front end over `bpf` text IR only and exposes none of these flags yet.
+The E4 plan for `mutator-ebpf-opt` adds `--lift` and `--emit` (or
+equivalent pass pipelines) for corpus import and debugging, and runs
+the eBPF mutation pipeline by default (like `mutator-mlir-opt` runs
+`mutate-module` by default) for lift → mutate → emit in one pass — not
+through a `--mutate` flag. Whether lift/emit land as flags or passes is
+an open question in `../driver/targets.md` (§9).
 
 ## 7. Round-trip contract
 
@@ -224,6 +228,7 @@ Decided when building the codec (E3):
   the kernel uapi opcode values; lift and emit entry functions build
   and verify their ops; corpus scan report committed with failure
   classes and no crashes.
-- E4: `mutator-ebpf-opt --mutate` mutates seeds deterministically, and the
-  mutated module emits to bytes without error; `--lift`/`--emit`
-  round-trip byte-exactly.
+- E4: running the eBPF mutation pipeline on `mutator-ebpf-opt` mutates
+  seeds deterministically, and the mutated module emits to bytes
+  without error; lift and emit paths round-trip byte-exactly (exposed
+  via flags or `--pass-pipeline` per `../driver/targets.md` §9).

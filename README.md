@@ -49,9 +49,13 @@ module {
 ```
 
 ```sh
-./build/bin/mutator-mlir-opt --mutate --mutation-rng-seed=2 test/Mutator/mutate-float.mlir
+./build/bin/mutator-mlir-opt --mutation-rng-seed=2 test/Mutator/mutate-float.mlir
 ```
-`mutator-mlir-opt` prints the mutated MLIR to stdout.
+By default `mutator-mlir-opt` runs the built-in mutation pipeline
+(`mutate-module`, configured by `--mutation-rng-seed` and
+`--mutation-max-steps`). Passing `--pass-pipeline` or explicit pass
+flags runs that MLIR pipeline instead. It prints the resulting MLIR
+to stdout.
 ```mlir
 module {
   func.func @f() {
@@ -64,9 +68,15 @@ You can change the `--mutation-rng-seed` argument to inspect various
 mutation results.
 
 **As a library:**
-See the
+Call `mlir::mutator::runMutation(input, options, buildPipeline)`
+(`include/Mutator/RunMutation.h`) with `MutationPipelineOptions` and a
+pipeline builder (typically `mlir::mutator::buildMutationPipeline`).
+libFuzzer consumers link `LLVMFuzzerCustomMutator`
+(`lib/Target/MLIR/libFuzzerCustomMutator.cpp`); see the
 [in-tree fuzz target](https://github.com/LiRvs-Miria/llvm-project/tree/mlir-opt-fuzzer/mlir/tools/mlir-opt-fuzzer)
-for a working library consumer.
+for a working external consumer, or use the standalone
+`mutator-mlir-fuzzer` harness (`tools/mutator-mlir-fuzzer/`) to drive
+that hook over corpus files.
 
 ## Consumers
 

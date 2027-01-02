@@ -40,20 +40,28 @@ Every mutation strategy in this repo is held to three properties:
 
 ## Strategy mechanics
 
-- **Strategy pass** — a pass over mutate IR that mutates the module.
-  Strategies plug in as passes; each is registered as a normal MLIR
-  pass and driven through the target's CLI tool or the mutation
-  adapter.
+- **Strategy pass** — a pass over mutate IR (or payload IR) that
+  performs mutation work. Strategies plug in as normal registered MLIR
+  passes: driven standalone through `mutator-mlir-opt --pass-pipeline`
+  (or explicit pass flags), composed in a pipeline builder such as
+  `buildMutationPipeline`, or invoked from a running pass through
+  `Pass::runPipeline`. Library callers run pipelines via
+  `runMutation` (`include/Mutator/RunMutation.h`); libFuzzer embeds
+  `LLVMFuzzerCustomMutator` (`lib/Target/MLIR/`).
 - **Candidate pool** — the set of edits a strategy could apply to the
   current module at one point, each identified by a site (where) and
   an edit (what). Collected per run from the input module; pool order
   is part of a strategy's determinism contract.
-- **Mutation registry** — the process-wide, static registry of
-  registered `ZeroRegion` op names built once by `mutationRegistry()`
-  (`lib/Mutator/MutationRegistry.cpp`). It maps what the infrastructure
-  could mutate or synthesize, for the adapter and synthesis-style
-  strategies; rewriting strategies do not consume it. Distinct from the
-  candidate pool above.
+- **Mutation registry** — the process-wide, sorted list of registered
+  `ZeroRegions` op names that do not also have `IsTerminator`, built
+  once on first call by `mutationRegistry()`
+  (`lib/Mutator/MutationRegistry.cpp`). Building that list loads all
+  available dialects into the shared context; `mutationContext()`
+  itself only registers dialects (plus `mutate` and `strategy`) for
+  lazy loading by the parser or on-demand `loadDialect`, so normal
+  runs do not preload every dialect. Today the registry backs
+  `--print-mutation-registry` and registry tests, not rewriting
+  strategies. Distinct from the candidate pool above.
 - **Attempt / hit / restore** — the statistics triple every strategy
   reports: `num-attempts` (edits tried), `num-hits` (edits committed),
   `num-restores` (edits reverted by the guard). Expected invariant:
@@ -62,8 +70,10 @@ Every mutation strategy in this repo is held to three properties:
   the edited op; on failure, revert the edit. The guard protects
   against UB from structurally invalid edits; a sound strategy drives
   restores to zero, and the statistic stays as the tripwire.
-- **Seeded RNG** — `std::mt19937` seeded from the strategy's
-  `rng-seed` option. All stochastic choices of one run draw from this
+- **Seeded RNG** — `std::mt19937` seeded from the run's seed
+  (`MutationPipelineOptions::rngSeed` / CLI `--mutation-rng-seed` and
+  plan `rng_seed` for `mutate.module`, or a standalone strategy pass's
+  `rng-seed` option). All stochastic choices of one run draw from this
   single generator, which is what makes the trace reproducible.
 
 ## Law-walk vocabulary

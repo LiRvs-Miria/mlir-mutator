@@ -1,6 +1,6 @@
 # Arith law-walk strategy
 
-Design of the `mutator-arith-law-walk` pass: a seeded, sound,
+Design of the `arith-law-walk-convert` pass: a seeded, sound,
 deterministic law-walk strategy over `arith` integer ops.
 
 Vocabulary: contract, strategy-mechanics and law-walk terms are defined
@@ -36,7 +36,7 @@ preservation with the Z/2^n evaluator.
 | Candidate collection | `ModuleOp::walk`, pre-order | walk order fixes op order — the determinism premise; ops are re-collected each step because `replaceOp` erases ops |
 | Selection | two-stage draw from the seeded RNG: an op uniformly, then a law uniformly from the laws that op admits | uniform at the op level: ops admitting more laws do not get extra weight |
 | Guard | patterns are legal by construction; `numRestores` stays 0 | the statistic remains as tripwire |
-| Rewriting | per-law `RewritePattern` applied by the seeded driver through a `PatternRewriter` | conventional law units; the MLIR canonicalizer itself is still not reused (see non-goals) |
+| Rewriting | per-law `RewritePattern` (`LawPattern` subclasses) applied one drawn pattern at a time through `PatternApplicator` over a `FrozenRewritePatternSet` | conventional law units with MLIR pattern matching/notifications; the MLIR greedy driver/canonicalizer is not reused (see non-goals) |
 
 ## 4. Scope gates
 
@@ -91,11 +91,13 @@ plus an instance-level predicate filter. No changes under
 ## 6. Pass interface
 
 ```tablegen
-def MutatorArithLawWalkPass : Pass<"mutator-arith-law-walk", "ModuleOp"> {
+def ArithLawWalkConvertPass : Pass<"arith-law-walk-convert", "::mlir::ModuleOp"> {
   let summary = "Apply seeded arith law rewrites (law-walk strategy)";
   let statistics =
-      [Statistic<"numAttempts", "num-attempts", "Number of law applications tried">,
-       Statistic<"numHits", "num-hits", "Number of successful law applications">,
+      [Statistic<"numAttempts", "num-attempts",
+                 "Number of law applications tried">,
+       Statistic<"numHits", "num-hits",
+                 "Number of successful law applications">,
        Statistic<"numRestores", "num-restores",
                  "Number of applications reverted">];
   let options = [
@@ -107,62 +109,71 @@ def MutatorArithLawWalkPass : Pass<"mutator-arith-law-walk", "ModuleOp"> {
 }
 ```
 
-Statistics and options follow the existing `Passes.td` conventions.
-Per step:
+Statistics and options follow `include/Passes/Passes.td` conventions.
+Patterns are held once per pass run in a `FrozenRewritePatternSet`
+with a `PatternApplicator` (`applyDefaultCostModel`); selection itself
+is driven by the pass's seeded loop, never by the applicator's greedy
+driver. Per step:
 
-1. **Collect** — deterministic `ModuleOp::walk` gathering the in-scope
-   ops that admit at least one law, together with their admitted law
-   sets. Collected freshly each step (§3): a rewrite erases the op it
-   replaces, so stale entries would dangle.
+1. **Collect** — deterministic pre-order `ModuleOp::walk` gathering the
+   in-scope ops with the subset of laws from the frozen pattern set
+   whose `matches(op)` predicate holds. Collected freshly each step
+   (§3): a rewrite erases or replaces ops, so stale entries would
+   dangle.
 2. **Draw** — two-stage sampling over the dependent pair space
    `(op, law)`: one op drawn uniformly from the pool, then one law
-   drawn uniformly from the laws that op admits.
-3. **Rewrite** — the drawn pattern's `matchAndRewrite` applies against
-   a `PatternRewriter`, re-checking its predicate so IR is modified if
-   and only if it returns success. Laws are legal by construction;
-   `numRestores` stays 0 and remains the tripwire.
-4. **Count and continue** — `numAttempts++`/`numHits++`; loop until
-   `max-steps` applications or an empty pool.
+   uniformly from `candidate.patterns` for that op.
+3. **Rewrite** — `applicator.matchAndRewrite(candidate.op, rewriter,
+   canApply)` applies only the drawn `LawPattern` on the drawn op,
+   with `canApply` matching pointer equality against `chosen`, so IR
+   is modified if and only if that law matches and rewrites it. Laws
+   are legal by construction; `numRestores` stays 0 and remains the
+   tripwire (incremented only if `matchAndRewrite` unexpectedly
+   returns failure).
+4. **Count and continue** — `numAttempts++` before each attempt, then
+   `numHits++` on success (or `numRestores++` on failure); loop until
+   `max-steps` applications or an empty pool (early return).
 
 ## 7. Verification obligations
 
-- **lit** (`test/Mutator/arith-law-*.mlir`) — one single-candidate
-  fixture per law (18 total; no seed dependence), driven with
+- **lit** (planned `test/Mutator/arith-law-*.mlir`, not yet added) —
+  single-candidate fixtures per law (no seed dependence), driven with
   `RUN: mutator-mlir-opt --pass-pipeline
-  'builtin.module(mutator-arith-law-walk{rng-seed=42})' %s | FileCheck %s`;
-  one multi-candidate determinism case running the same command twice
-  into `%t.a`/`%t.b` and diffing (the `mutate-transform.mlir` pattern);
-  a statistics smoke case (`num-attempts >= num-hits`,
-  `num-restores == 0`, `REQUIRES: statistics`, like
-  `mutate-stats.mlir`).
-- **gtest** (`unittests/ArithLawWalkTest.cpp`, linked into the existing
-  `MutatorTests` target) — hand-built IR covering every law's hit
-  shape; the Z/2^n evaluator asserts each application is
-  value-preserving; round-trip parse and verify on outputs.
+  'builtin.module(arith-law-walk-convert{rng-seed=42})' %s | FileCheck %s`;
+  a multi-candidate determinism case running the same command twice
+  into `%t.a`/`%t.b` and diffing; a statistics smoke case checked with
+  `--mutator-stats` (like `test/Mutator/mutate-stats.mlir`).
+- **gtest** (`unittests/ArithLawWalkTest.cpp`, built into
+  `MutatorTests`, present today) — hand-built IR covering the laws;
+  the Z/2^n evaluator asserts value preservation; round-trip parse
+  and verify on outputs; seeded determinism.
 
 ## 8. Codebase integration
 
 | What | Where |
 |---|---|
-| Pass declaration | `include/Strategies/Passes.td` (new `MutatorArithLawWalkPass`) |
-| Pass implementation | `lib/Strategies/LawWalk/ArithLawWalk.cpp` (new; the `LawWalk/` directory hosts the engine loop and per-dialect law tables) |
-| Build wiring | `lib/Strategies/CMakeLists.txt` (`target_sources(MutatorCore ...)`) |
-| CLI registration | `tools/mutator-mlir-opt/mutator-mlir.cpp` (`registerMutatorArithLawWalkPass()` beside the existing two) |
-| `--mutate` adapter | `include/Strategies/Pipelines.h`, `lib/Strategies/Pipelines.cpp`: options struct plus an enable flag, **default off** — the adapter keeps its current behavior; the pass runs standalone via `-p`/`--pass-pipeline` through `MlirOptMain` |
-| lit fixtures | `test/Mutator/arith-law-*.mlir` |
-| gtest | `unittests/ArithLawWalkTest.cpp` + `unittests/CMakeLists.txt` |
+| Pass declaration | `include/Passes/Passes.td` (`ArithLawWalkConvertPass`, pass name `arith-law-walk-convert`, anchored on `::mlir::ModuleOp`) |
+| Pass implementation | `lib/Passes/Conversion/ArithLawWalkConvert.cpp` (`LawPattern` / `LawPatternFor` subclasses and `ArithLawWalkConvertPass`) |
+| Registration | generated `registerMutatorPasses()` (`namespace mlir::mutator`), called from `tools/mutator-mlir-opt/mutator-mlir-opt.cpp` |
+| CLI invocation | `mutator-mlir-opt --pass-pipeline 'builtin.module(arith-law-walk-convert{rng-seed=...,max-steps=...})' %s` via `MlirOptMain` |
+| Pipeline / plan binding | not in default `buildMutationPipeline` (`mutate-module`) today; not wired to `mutate.schedule` slots (`mutate-implement` currently schedules `strategy.bitflip` only) |
+| gtest | `unittests/ArithLawWalkTest.cpp` (part of `MutatorTests`) |
+| lit fixtures | `test/Mutator/arith-law-*.mlir` (planned, see §7) |
 
 ## 9. Non-goals
 
-- No reuse of the MLIR canonicalizer (`applyPatternsGreedily`): no
-  seed control, and its rewrite set is a superset of ours — both break
-  determinism. The precedents in §5 are cited as soundness evidence
-  only.
+- No reuse of the MLIR greedy canonicalizer (`applyPatternsGreedily`)
+  for selection: greedy worklist order and repeated folding have no
+  seed control and would break the walk's draw sequence. `PatternApplicator`
+  is used only to execute the one pattern the seed already chose.
 - No cross-language trace equality with the prototype (different PRNG,
   different candidate order). What must agree is the mutation
   contract; the offline evaluator spot-check is the reconciliation.
-- No FuzzerAdapter / mutate dialect / population integration. The
-  `--mutate` pipeline stays untouched (flag defaults off).
+- No `mutate` plan-schedule integration yet (no `PlanModuleOp` slot
+  scheduling and no `LLVMFuzzerCustomMutator` default-path inclusion),
+  and no population dialect integration. The default `mutate-module`
+  pipeline and the libFuzzer hook are unchanged; this pass runs
+  explicitly via `--pass-pipeline` or pass registry lookup.
 - No `nsw`/`nuw` ops (skipped, §4); no vector forms; no other
   dialects.
 

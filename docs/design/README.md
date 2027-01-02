@@ -14,7 +14,7 @@ Layout rules, so new documents land predictably:
   `strategies/bitflip.md`.
 - A document's subject is its filename: `strategies/law-walk/arith.md`
   is the arith design of the law-walk method (pass
-  `mutator-arith-law-walk`).
+  `arith-law-walk-convert`).
 
 Documents state the code they govern in their own integration sections;
 the correspondence is by name (pass/component), not by path isomorphism,
