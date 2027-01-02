@@ -32,14 +32,14 @@ def Mutate_PlanModuleOp : Mutate_Op<"module", [IsolatedFromAbove, NoRegionArgume
   let summary = "outer container of one mutation plan";
   let description = [{
     Wraps one whole mutation plan: a seeded, declarative pipeline over
-    entries. The `rng_seed` attribute seeds every stochastic choice of
-    the plan (`mutate.randomize`); the same plan and seed resolve to the
-    same outcome.
+    entries. The `rng_seed` attribute seeds the plan RNG used by plan
+    interpreters (`mutate.randomize` and attribute primitives); the same
+    plan and seed resolve to the same outcome.
 
-    The op is a declaration: it does not perform the mutation itself;
-    the scheduling pass fills the plan slot, the conversion pass fills
-    the scheduled action's primitive program, and the lowering pass
-    interprets the plan, executing the actions.
+    The op is a declaration: it does not perform the mutation itself.
+    `mutate-implement` populates and schedules the plan body, conversion
+    passes lower scheduled actions into primitives or leaf recipes, and
+    the lowering pass interprets the plan by executing it.
   }];
 
   let arguments = (ins ConfinedAttr<I64Attr, [IntNonNegative]>:$rng_seed,
@@ -147,9 +147,10 @@ def Mutate_RewriteOp : Mutate_Op<"rewrite",
                                  [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
   let summary = "write the mutated operations back into their entry";
   let description = [{
-    Produces the entry handle for the mutated state of `entry`. The
-    actions over `ops` edit the entry's working module in place, and
-    the resulting entry's content digest reflects the updated module.
+    Produces an entry handle for the current mutated state of `entry` and
+    records the working module's content digest on that handle. `ops`
+    identifies the candidate list whose edits produced this state; the
+    payload module has already been edited in place.
   }];
 
   let arguments = (ins Mutate_OpListType:$ops, Mutate_EntryType:$entry);
@@ -160,13 +161,16 @@ def Mutate_RewriteOp : Mutate_Op<"rewrite",
 
 def Mutate_CheckMutatedOp : Mutate_Op<"check_mutated",
                                       [DeclareOpInterfaceMethods<MemoryEffectsOpInterface>]> {
-  let summary = "compare the rewritten entry against the original";
+  let summary = "compare the mutated entry against the original";
   let description = [{
-    Compares the content digests of the `mutated` and `original` entry
-    handles and sets `committed` to true when they differ (the result
-    carries the mutated entry's module content) and to false when they
-    match (an empty result). An empty result commits nothing and is
-    rejected without writing by the custom-mutator hook.
+    Compares the current content digest of the `mutated` entry's working
+    module with the content digest recorded on the `original` handle
+    (captured when `mutate.entry` was bound), and sets `committed` to true
+    when they differ (the result carries the mutated entry's module
+    content) and to false when they match (an empty result). Passing the
+    same entry handle as both operands compares its current content with
+    its initial content. An empty result commits nothing and is rejected
+    without writing by the custom-mutator hook.
   }];
 
   let arguments = (ins Mutate_EntryType:$mutated, Mutate_EntryType:$original,

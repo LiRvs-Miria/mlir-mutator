@@ -648,14 +648,106 @@ TEST(MutateImplementStrategyTest, ArithLawWalkEmitsLeafRecipeAndExecutes) {
   });
   EXPECT_EQ(applyCount, 1);
   plan->walk([&](ScheduleOp) { FAIL() << "schedule slot was not consumed"; });
+  plan->walk(
+      [&](RandomizeOp) { FAIL() << "randomize scaffold was not removed"; });
+  plan->walk(
+      [&](MaxStepsOp) { FAIL() << "max_steps scaffold was not removed"; });
+  plan->walk([&](ForEachOp) { FAIL() << "for_each scaffold was not removed"; });
+  plan->walk([&](RewriteOp) { FAIL() << "rewrite scaffold was not removed"; });
   CheckMutatedOp checkOp;
   plan->walk([&](CheckMutatedOp op) { checkOp = op; });
   ASSERT_TRUE(checkOp);
+  EXPECT_EQ(checkOp.getMutated(), entryValue);
+  EXPECT_EQ(checkOp.getOriginal(), entryValue);
   EXPECT_TRUE(checkOp.getCommitted());
 #if LLVM_ENABLE_STATS
   EXPECT_EQ(after.attempts - before.attempts, 3u);
   EXPECT_EQ(after.hits - before.hits, 3u);
 #endif
+}
+
+TEST(MutateImplementStrategyTest,
+     BuildPlanOnlyWrapsEntryAndLawWalkNeedsNoScaffold) {
+  ensurePlanAndTestPasses();
+  auto module = parsePlanModule(R"mlir(module {
+  func.func @f(%arg0: i32, %arg1: i32) -> i32 {
+    %c0 = arith.constant 0 : i32
+    %0 = arith.addi %arg0, %c0 : i32
+    %1 = arith.addi %0, %arg1 : i32
+    return %1 : i32
+  }
+}
+)mlir");
+  ASSERT_TRUE(module);
+
+  {
+    PassManager buildPM(&mutationContext(), ModuleOp::getOperationName());
+    buildPM.addPass(createMutateBuildPlanPass());
+    ASSERT_TRUE(succeeded(buildPM.run(module.get())));
+  }
+  PlanModuleOp plan = findPlan(module.get());
+  ASSERT_TRUE(plan);
+  ASSERT_EQ(plan.getMaxSteps(), 1);
+  ASSERT_EQ(plan.getRngSeed(), 0);
+  Operation *onlyOp = nullptr;
+  unsigned topLevelCount = 0;
+  for (Operation &op : plan.getBody().front()) {
+    onlyOp = &op;
+    ++topLevelCount;
+  }
+  ASSERT_EQ(topLevelCount, 1u);
+  auto entry = dyn_cast<EntryOp>(onlyOp);
+  ASSERT_TRUE(entry);
+  Value entryValue = entry.getResult();
+
+  MutateImplementPassOptions implementOptions;
+  implementOptions.strategy = SchedulingStrategy::ArithLawWalk;
+  {
+    PassManager implPM(&mutationContext(), PlanModuleOp::getOperationName());
+    implPM.addPass(createMutateImplementPass(implementOptions));
+    ASSERT_TRUE(succeeded(implPM.run(plan)));
+  }
+
+  SmallVector<Operation *> topOps;
+  for (Operation &op : plan.getBody().front())
+    topOps.push_back(&op);
+  ASSERT_EQ(topOps.size(), 3u);
+  EXPECT_TRUE(isa<EntryOp>(topOps[0]));
+  EXPECT_TRUE(isa<ApplyPassOp>(topOps[1]));
+  auto check = dyn_cast<CheckMutatedOp>(topOps[2]);
+  ASSERT_TRUE(check);
+  EXPECT_EQ(check.getMutated(), entryValue);
+  EXPECT_EQ(check.getOriginal(), entryValue);
+  EXPECT_FALSE(check.getCommitted());
+
+  // Executing on the entry directly must mark committed without any rewrite
+  // handle or bound op list, and check_mutated %0, %0 must still compare the
+  // current working module against its initial digest.
+  ASSERT_TRUE(runExecutePlan(module.get()));
+  EXPECT_TRUE(check.getCommitted());
+}
+
+TEST(PlanExecutionTest, SameHandleCheckMutatedReportsUnchangedAsNotCommitted) {
+  auto module = parsePlanModule(R"mlir(module {
+  mutate.module rng_seed = 0 {
+    %0 = mutate.entry<hash = "5f1c8f4d0e2a"> {
+      builtin.module {
+        func.func @f() {
+          %c = arith.constant 1 : i32
+          return
+        }
+      }
+    } : !mutate.entry
+    %1 = mutate.check_mutated %0, %0 : !mutate.result
+  }
+}
+)mlir");
+  ASSERT_TRUE(module);
+  ASSERT_TRUE(runExecutePlan(module.get()));
+  CheckMutatedOp check;
+  findPlan(module.get())->walk([&](CheckMutatedOp op) { check = op; });
+  ASSERT_TRUE(check);
+  EXPECT_FALSE(check.getCommitted());
 }
 
 TEST(MutateImplementStrategyTest, RejectsUnknownStrategy) {

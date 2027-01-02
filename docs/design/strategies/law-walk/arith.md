@@ -156,7 +156,7 @@ driver. Per step:
 | Pass implementation | `lib/Passes/Conversion/ArithLawWalkConvert.cpp` (`LawPattern` / `LawPatternFor` subclasses and `ArithLawWalkConvertPass`) |
 | Registration | generated `registerMutatorPasses()` (`namespace mlir::mutator`), called from `tools/mutator-mlir-opt/mutator-mlir-opt.cpp` |
 | CLI invocation | `mutator-mlir-opt --pass-pipeline 'builtin.module(arith-law-walk-convert{rng-seed=...,max-steps=...})' %s` via `MlirOptMain` |
-| Pipeline / plan binding | opt-in via `mutate-implement{strategy=arith-law-walk}` or `mutate-module{strategy=arith-law-walk ...}`; not in the default `mutate-module` (`strategy=bitflip`) and not lowered per `mutate.schedule` slot — `mutate-implement` erases `mutate.schedule` slots and inserts one plan-level `mutate.apply_pass` for `arith-law-walk-convert` before `mutate.rewrite` |
+| Pipeline / plan binding | opt-in via `mutate-implement{strategy=arith-law-walk}` or `mutate-module{strategy=arith-law-walk ...}`; not in the default `mutate-module` (`strategy=bitflip`) and not lowered per `mutate.schedule` slot — `mutate-implement` emits one plan-level `mutate.apply_pass` for `arith-law-walk-convert` over the entry followed by `mutate.check_mutated` on that entry, removing `mutate.schedule` slots and unused candidate scaffold ops |
 | gtest | `unittests/ArithLawWalkTest.cpp` (part of `MutatorTests`) |
 | lit fixtures | `test/Mutator/arith-law-*.mlir` (planned, see §7) |
 
@@ -173,8 +173,9 @@ driver. Per step:
   default-path inclusion, and no population dialect integration. Plan
   integration is opt-in only (`strategy` is an enum option taking
   `arith-law-walk` or `bitflip`; `arith-law-walk` emits one plan-level
-  `mutate.apply_pass` targeting the entry module, not a `for_each` body
-  recipe). The default `mutate-module` pipeline (`strategy=bitflip`)
+  `mutate.apply_pass` targeting the entry module plus a
+  `mutate.check_mutated` on that entry, with no `for_each` candidate
+  scaffold). The default `mutate-module` pipeline (`strategy=bitflip`)
   and the libFuzzer hook keep bitflip scheduling; otherwise
   this pass runs explicitly via `--pass-pipeline` or pass registry lookup.
 - No `nsw`/`nuw` ops (skipped, §4); no vector forms; no other

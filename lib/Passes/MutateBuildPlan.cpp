@@ -68,24 +68,6 @@ struct MutateBuildPlanPass
                                  planBuilder.getStringAttr(hash));
     Block &entryBlock = entry.getBody().emplaceBlock();
     inner.getOperation()->moveBefore(&entryBlock, entryBlock.end());
-
-    auto randomize = RandomizeOp::create(
-        planBuilder, loc, OpListType::get(context), entry.getResult());
-    auto maxStepsValue =
-        MaxStepsOp::create(planBuilder, loc, planBuilder.getI64Type());
-    auto forEach =
-        ForEachOp::create(planBuilder, loc, OpListType::get(context),
-                          randomize.getOpList(), maxStepsValue.getSteps());
-    Block &forEachBody = forEach.getBody().emplaceBlock();
-    BlockArgument target = forEachBody.addArgument(OpType::get(context), loc);
-    // The slot lives inside the for_each body: it consumes the iteration
-    // handle, which does not dominate uses outside the region.
-    OpBuilder forEachBuilder = OpBuilder::atBlockEnd(&forEachBody);
-    ScheduleOp::create(forEachBuilder, loc, OpType::get(context), target);
-    auto rewrite = RewriteOp::create(planBuilder, loc, EntryType::get(context),
-                                     forEach.getExecuted(), entry.getResult());
-    CheckMutatedOp::create(planBuilder, loc, ResultType::get(context),
-                           rewrite.getResult(), entry.getResult());
   }
 };
 

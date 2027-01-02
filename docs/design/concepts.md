@@ -48,22 +48,31 @@ Every mutation strategy in this repo is held to three properties:
   `Pass::runPipeline`. Library callers run pipelines via
   `runMutation` (`include/Mutator/RunMutation.h`); libFuzzer embeds
   `LLVMFuzzerCustomMutator` (`lib/Target/MLIR/`).
-- **Plan execution** — `mutate-execute-plan` interprets `mutate.module`
+- **Plan execution** — `mutate-build-plan` wraps the input into one
+  `mutate.entry` of a `mutate.module`; `mutate-implement` then builds the
+  strategy's plan body (candidate `randomize`/`max_steps`/`for_each`/
+  `rewrite` scaffold with `schedule` slots rewritten to strategy actions
+  for `bitflip`, or a plan-level `mutate.apply_pass` plus
+  `mutate.check_mutated` for `arith-law-walk`).
+  `mutate-execute-plan` interprets `mutate.module`
   bookkeeping and leaf actions (`strategy.get_attribute`,
   `strategy.change_attribute`, `mutate.apply_pass`) in one per-plan state
   with a single plan RNG. `mutate.for_each` spends one budget unit per
   visited live candidate (skipping dead candidates without spending
-  budget; `BreakIteration` stops the current candidate's body early).
-  `mutate.rewrite` records the updated working-module digest and
-  `mutate.check_mutated` sets its `committed` flag on a digest mismatch
-  (`false` is an empty result); `mutate-extract-result` then extracts the
-  `check_mutated` `mutated` entry module when `committed` and its
-  `original` entry module otherwise (its first entry when no
-  `check_mutated` is present). Unlowered `mutate`/`strategy` plan ops fail
-  execution. `mutate.apply_pass` schedules its registered pass/pipeline
-  via `Pass::runPipeline` and restores the entry snapshot on failure;
-  pass registration happens at tool/pipeline initialization, never
-  inside plan handlers.
+  budget; a reverted edit in the body ends that candidate's body early
+  without refunding budget). `mutate.rewrite` binds a fresh entry handle
+  with the current working-module digest; `mutate.check_mutated` compares
+  the current content digest of its `mutated` entry's working module
+  against the digest recorded on `original` (so passing the same entry
+  handle for both compares current content against initial content) and
+  sets its `committed` flag on a mismatch (`false` is an empty result).
+  `mutate-extract-result` then extracts the `check_mutated` `mutated`
+  entry module when `committed` and its `original` entry module otherwise
+  (its first entry when no `check_mutated` is present). Unlowered
+  `mutate`/`strategy` plan ops fail execution. `mutate.apply_pass`
+  schedules its registered pass/pipeline via `Pass::runPipeline` and
+  restores the entry snapshot on failure; pass registration happens at
+  tool/pipeline initialization, never inside plan handlers.
 - **Candidate pool** — the set of edits a strategy could apply to the
   current module at one point, each identified by a site (where) and
   an edit (what). Collected per run from the input module; pool order

@@ -249,10 +249,6 @@ ExecStatus handleForEach(Operation *op, PlanExecutionState &state) {
 
 ExecStatus handleRewrite(Operation *op, PlanExecutionState &state) {
   auto rewrite = cast<RewriteOp>(op);
-  if (!state.lists.contains(rewrite.getOps())) {
-    rewrite.emitOpError("rewritten operations are not bound");
-    return ExecStatus::Fail;
-  }
   auto entryIt = state.entries.find(rewrite.getEntry());
   if (entryIt == state.entries.end()) {
     rewrite.emitOpError("entry is not bound");
@@ -272,8 +268,8 @@ ExecStatus handleCheckMutated(Operation *op, PlanExecutionState &state) {
     check.emitOpError("entry is not bound");
     return ExecStatus::Fail;
   }
-  bool changed =
-      mutatedIt->getSecond().digest != originalIt->getSecond().digest;
+  bool changed = computeDigest(mutatedIt->getSecond().module) !=
+                 originalIt->getSecond().digest;
   check.setCommitted(changed);
   return ExecStatus::Continue;
 }

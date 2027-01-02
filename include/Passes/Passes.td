@@ -13,16 +13,21 @@ include "mlir/Pass/PassBase.td"
 
 def MutateImplementPass
     : Pass<"mutate-implement", "::mlir::mutator::PlanModuleOp"> {
-  let summary = "Schedule the plan slot";
+  let summary = "Populate and schedule the mutation plan";
   let description = [{
-    Scheduling pass over the plan, selected by `strategy`:
-    - `bitflip` (default): rewrites each `mutate.schedule` slot into a
-      `strategy.bitflip` action, which `strategy-bitflip-convert` then
-      lowers into primitive attribute operations.
-    - `arith-law-walk`: removes `mutate.schedule` slots and inserts one
-      `mutate.apply_pass` leaf recipe for `arith-law-walk-convert` over
-      the entry payload module before `mutate.rewrite`, using the plan's
-      `max_steps` and `rng_seed`.
+    Populates the plan for the scheduling strategy selected by `strategy`:
+    - `bitflip` (default): builds the candidate scaffold
+      (`mutate.randomize`, `mutate.max_steps`, `mutate.for_each` over a
+      `mutate.schedule` slot, `mutate.rewrite`, `mutate.check_mutated`)
+      when the plan contains only its entry, and rewrites each
+      `mutate.schedule` slot into a `strategy.bitflip` action, which
+      `strategy-bitflip-convert` then lowers into primitive attribute
+      operations.
+    - `arith-law-walk`: emits one plan-level `mutate.apply_pass` leaf recipe
+      for `arith-law-walk-convert` over the entry payload module using the
+      plan's `max_steps` and `rng_seed`, and a `mutate.check_mutated`
+      comparing that entry with itself. `mutate.schedule` slots and unused
+      candidate scaffold operations are removed.
     The lowering pass (`mutate-execute-plan`) interprets the resulting
     plan.
   }];
@@ -108,12 +113,12 @@ def ArithLawWalkConvertPass : Pass<"arith-law-walk-convert", "::mlir::ModuleOp">
 }
 
 def MutateBuildPlanPass : Pass<"mutate-build-plan", "::mlir::ModuleOp"> {
-  let summary = "Wrap the input module into a mutation plan scaffold";
+  let summary = "Wrap the input module into a mutate.entry in a new plan";
   let description = [{
     Wraps the input module body in a `builtin.module` inside one `mutate.entry`
-    of a `mutate.module` plan, and builds the strategy-agnostic scaffold
-    (`mutate.randomize`, `mutate.max_steps`, `mutate.for_each` over a
-    `mutate.schedule` slot, `mutate.rewrite`, `mutate.check_mutated`).
+    of a `mutate.module` plan (recording `rng_seed` and `max_steps` on the
+    plan). `mutate-implement` populates the plan body for the selected
+    scheduling strategy.
   }];
   let options = [
     Option<"rngSeed", "rng-seed", "int64_t", /*default*/ "0",
